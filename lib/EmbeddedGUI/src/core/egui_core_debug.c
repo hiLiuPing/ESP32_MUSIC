@@ -135,18 +135,28 @@ void egui_debug_mark_overlay_dirty(egui_core_t *core, egui_debug_overlay_t *over
 #define debug_perf_overlay (core->debug.debug_perf_overlay)
 
 /** Format the performance overlay text from the current aggregated counters. */
-static uint8_t egui_debug_set_perf_text(egui_core_t *core, uint32_t fps, uint32_t cpu_percent, uint32_t render_avg_time_ms, uint32_t flush_avg_time_ms)
+static uint8_t egui_debug_set_perf_text(egui_core_t *core, uint32_t fps, uint32_t cpu_percent,
+                                        uint32_t anim_us, uint32_t layout_us,
+                                        uint32_t render_us, uint32_t flush_us,
+                                        uint32_t tiles, uint32_t dirty_regions,
+                                        uint32_t dirty_pixels, uint32_t spring_channels,
+                                        uint32_t spring_substeps, uint32_t max_frame_us)
 {
     char next_string[EGUI_DEBUG_MONITOR_TEXT_MAX_LEN];
-    uint32_t refr_avg_time_ms = render_avg_time_ms + flush_avg_time_ms;
 
     if (cpu_percent > 100U)
     {
         cpu_percent = 100U;
     }
 
-    egui_api_sprintf(next_string, "%lu FPS, %lu%% CPU\n%lu ms (%lu | %lu)", (unsigned long)fps, (unsigned long)cpu_percent, (unsigned long)refr_avg_time_ms,
-                     (unsigned long)render_avg_time_ms, (unsigned long)flush_avg_time_ms);
+    snprintf(next_string, sizeof(next_string),
+             "%lu FPS CPU %lu%%\nA%lu L%lu R%lu F%lu M%lu us\nT%lu D%lu/%lu S%lu/%lu",
+             (unsigned long)fps, (unsigned long)cpu_percent,
+             (unsigned long)anim_us, (unsigned long)layout_us,
+             (unsigned long)render_us, (unsigned long)flush_us, (unsigned long)max_frame_us,
+             (unsigned long)tiles, (unsigned long)dirty_regions,
+             (unsigned long)dirty_pixels, (unsigned long)spring_channels,
+             (unsigned long)spring_substeps);
 
     return egui_debug_overlay_set_text(&debug_perf_overlay, next_string);
 }
@@ -162,7 +172,7 @@ void egui_debug_perf_init_monitor(egui_core_t *core)
 {
     egui_debug_overlay_init(&debug_perf_overlay, EGUI_CONFIG_DEBUG_PERF_MONITOR_POS, EGUI_CONFIG_DEBUG_PERF_MONITOR_OFFSET_X,
                             EGUI_CONFIG_DEBUG_PERF_MONITOR_OFFSET_Y);
-    egui_debug_set_perf_text(core, 0, 0, 0, 0);
+    egui_debug_set_perf_text(core, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     egui_debug_reset_perf_stats(core);
     debug_perf_stats.window_start_time = egui_api_timer_get_current_core(core);
     debug_perf_stats.initialized = 1;
@@ -174,9 +184,11 @@ void egui_debug_perf_update_monitor(egui_core_t *core, uint32_t timestamp)
     uint32_t elapsed;
     uint32_t fps;
     uint32_t cpu_percent;
-    uint32_t render_avg_time_ms;
-    uint32_t flush_avg_time_ms;
-    uint32_t total_work_time;
+    uint32_t anim_avg_us;
+    uint32_t layout_avg_us;
+    uint32_t render_avg_us;
+    uint32_t flush_avg_us;
+    uint32_t total_work_us;
 
     if (!debug_perf_stats.initialized)
     {
@@ -198,20 +210,28 @@ void egui_debug_perf_update_monitor(egui_core_t *core, uint32_t timestamp)
         fps = EGUI_CONFIG_MAX_FPS;
     }
 
-    total_work_time = debug_perf_stats.total_render_time + debug_perf_stats.total_flush_time;
-    cpu_percent = (total_work_time * 100U + elapsed / 2U) / elapsed;
+    total_work_us = debug_perf_stats.total_render_us + debug_perf_stats.total_flush_wait_us;
+    cpu_percent = (total_work_us * 100U + elapsed * 500U) / (elapsed * 1000U);
     if (debug_perf_stats.render_count > 0)
     {
-        render_avg_time_ms = (debug_perf_stats.total_render_time + debug_perf_stats.render_count / 2U) / debug_perf_stats.render_count;
-        flush_avg_time_ms = (debug_perf_stats.total_flush_time + debug_perf_stats.render_count / 2U) / debug_perf_stats.render_count;
+        render_avg_us = debug_perf_stats.total_render_us / debug_perf_stats.render_count;
+        flush_avg_us = debug_perf_stats.total_flush_wait_us / debug_perf_stats.render_count;
+        anim_avg_us = debug_perf_stats.total_animation_us / debug_perf_stats.refr_count;
+        layout_avg_us = debug_perf_stats.total_layout_us / debug_perf_stats.refr_count;
     }
     else
     {
-        render_avg_time_ms = 0;
-        flush_avg_time_ms = 0;
+        render_avg_us = flush_avg_us = anim_avg_us = layout_avg_us = 0U;
     }
 
-    if (egui_debug_set_perf_text(core, fps, cpu_percent, render_avg_time_ms, flush_avg_time_ms))
+    if (egui_debug_set_perf_text(core, fps, cpu_percent, anim_avg_us, layout_avg_us,
+                                 render_avg_us, flush_avg_us,
+                                 debug_perf_stats.total_tile_count / EGUI_MAX(1U, debug_perf_stats.render_count),
+                                 debug_perf_stats.total_dirty_regions / EGUI_MAX(1U, debug_perf_stats.refr_count),
+                                 debug_perf_stats.total_dirty_pixels / EGUI_MAX(1U, debug_perf_stats.refr_count),
+                                 debug_perf_stats.total_spring_channels / EGUI_MAX(1U, debug_perf_stats.refr_count),
+                                 debug_perf_stats.total_spring_substeps / EGUI_MAX(1U, debug_perf_stats.refr_count),
+                                 debug_perf_stats.max_frame_work_us))
     {
         egui_debug_mark_overlay_dirty(core, &debug_perf_overlay);
     }
@@ -221,7 +241,42 @@ void egui_debug_perf_update_monitor(egui_core_t *core, uint32_t timestamp)
     debug_perf_stats.render_count = 0;
     debug_perf_stats.total_render_time = 0;
     debug_perf_stats.total_flush_time = 0;
+    debug_perf_stats.total_animation_us = 0U;
+    debug_perf_stats.total_layout_us = 0U;
+    debug_perf_stats.total_render_us = 0U;
+    debug_perf_stats.total_flush_wait_us = 0U;
+    debug_perf_stats.total_dirty_pixels = 0U;
+    debug_perf_stats.total_dirty_regions = 0U;
+    debug_perf_stats.total_tile_count = 0U;
+    debug_perf_stats.total_spring_channels = 0U;
+    debug_perf_stats.total_spring_substeps = 0U;
+    debug_perf_stats.max_frame_work_us = 0U;
 }
+
+#undef debug_perf_stats
+void egui_debug_perf_record_frame(egui_core_t *core, uint32_t animation_us, uint32_t layout_us,
+                                  uint32_t render_us, uint32_t flush_wait_us,
+                                  uint32_t dirty_pixels, uint32_t dirty_regions,
+                                  uint32_t tile_count)
+{
+    egui_debug_perf_stats_t *stats = &(core->debug.debug_perf_stats);
+    const uint32_t frame_work = animation_us + layout_us + render_us + flush_wait_us;
+    stats->total_animation_us += animation_us;
+    stats->total_layout_us += layout_us;
+    stats->total_render_us += render_us;
+    stats->total_flush_wait_us += flush_wait_us;
+    stats->total_dirty_pixels += dirty_pixels;
+    stats->total_dirty_regions += dirty_regions;
+    stats->total_tile_count += tile_count;
+    stats->total_spring_channels += stats->frame_spring_channels;
+    stats->total_spring_substeps += stats->frame_spring_substeps;
+    if (frame_work > stats->max_frame_work_us) stats->max_frame_work_us = frame_work;
+    stats->frame_tile_count = 0U;
+    stats->frame_spring_channels = 0U;
+    stats->frame_spring_substeps = 0U;
+}
+
+#define debug_perf_stats (core->debug.debug_perf_stats)
 
 /** Record one frame's render and flush cost for the next performance-monitor update. */
 void egui_debug_perf_record_work_time(egui_core_t *core, uint32_t render_time, uint32_t flush_time, uint32_t timestamp)

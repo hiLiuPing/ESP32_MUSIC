@@ -4,6 +4,7 @@
 #include "egui_view_group.h"
 #include "core/egui_scroller.h"
 #include "font/egui_font.h"
+#include "anim/egui_spring_binding.h"
 
 #include "egui_view_linearlayout.h"
 
@@ -50,6 +51,14 @@ struct egui_view_viewpage_cache
     egui_view_viewpage_cache_on_page_free_listener_t free_listener;
 
     egui_scroller_t scroller;
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_x;
+    uint8_t spring_paging_enabled;
+    uint8_t spring_paging_applying;
+    uint8_t spring_target_valid;
+    uint8_t spring_target_page;
+#endif
 };
 
 // ============== ViewPage Cache Params ==============
@@ -117,6 +126,11 @@ int egui_view_viewpage_cache_on_intercept_touch_event(egui_view_t *self, egui_mo
 int egui_view_viewpage_cache_on_touch_event(egui_view_t *self, egui_motion_event_t *event);
 /** Initialize the cached horizontal page container and its lazy-loading state. */
 void egui_view_viewpage_cache_init(egui_view_t *self, egui_core_t *core);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Enable spring page settling and gesture velocity inheritance. Passing NULL restores scroller behavior. */
+void egui_view_viewpage_cache_set_spring_paging(egui_view_t *self, const egui_spring_spec_t *spec);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

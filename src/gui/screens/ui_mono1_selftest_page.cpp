@@ -8,6 +8,7 @@
 #include "app_egui_config.h"
 #include "gui/egui_port.h"
 #include "gui/gui_common.h"
+#include "gui/page_manager.h"
 #include "gui/resources/icons.h"
 #include "resource/egui_resource.h"
 
@@ -16,10 +17,12 @@
 namespace {
 GuiEguiView page_view;
 uint32_t started_ms = 0U;
+uint32_t last_render_ms = 0U;
 uint8_t scene_index = 0U;
 
 constexpr uint32_t SCENE_INTERVAL_MS = 2400U;
 constexpr uint32_t SCENE_TRANSITION_MS = 320U;
+constexpr uint32_t STRESS_RENDER_INTERVAL_MS = 40U;
 constexpr float TEST_PI = 3.14159265358979323846F;
 constexpr uint8_t SCENE_COUNT = 15U;
 constexpr const char *SCENE_NAMES[SCENE_COUNT] = {
@@ -395,12 +398,20 @@ void init()
 void enter()
 {
     started_ms = millis();
+    last_render_ms = started_ms;
     scene_index = 0U;
 }
 
 void exit() {}
 
-bool key_consume(const KeyEvent &) { return true; }
+bool key_consume(const KeyEvent &event)
+{
+    if (event.id == KeyId::Right && event.gesture == KeyGesture::LongPress)
+    {
+        gui_page_back();
+    }
+    return true;
+}
 
 bool service()
 {
@@ -413,12 +424,15 @@ bool service()
         Serial.printf("[SELFTEST] scene=%u/%u name=%s\n", static_cast<unsigned>(scene_index + 1U),
                       static_cast<unsigned>(SCENE_COUNT), SCENE_NAMES[scene_index]);
     }
-    /*
-     * Keep the view continuously dirty.  Rendering is still paced solely by
-     * EmbeddedGUI's 51 FPS refresh timer, so draw() samples the newest elapsed
-     * time on every rendered frame without a second, drifting page clock.
-     */
-    return true;
+    /* This deliberately heavy full-screen render benchmark is capped at 25 Hz.
+     * Spring widget pages still run at the configured 51 Hz; this page isolates
+     * CPU cost from large animated scenes and keeps its refreshes event-driven. */
+    if (now - last_render_ms >= STRESS_RENDER_INTERVAL_MS)
+    {
+        last_render_ms = now;
+        return true;
+    }
+    return false;
 }
 
 bool update_status(const PlayerStatus &) { return false; }

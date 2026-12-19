@@ -38,6 +38,15 @@ public:
     void writePoint(uint x, uint y, uint16_t data) override;
 
     void display();
+    void displayPartial(int16_t x, int16_t y, int16_t width, int16_t height);
+
+    /* Explicit transfer hooks used by the GUI port.  The current Arduino
+     * fallback is synchronous; keeping these hooks separate lets an ESP-IDF
+     * DMA backend replace the transfer without changing the renderer. */
+    void startPartialTransfer(int16_t x, int16_t y, int16_t width, int16_t height,
+                              const uint8_t *data, uint16_t stride_bytes);
+    bool isTransferBusy() const;
+    void waitTransferComplete();
 
     void Initial_ST7305();
     void Low_Power_Mode();
@@ -64,11 +73,18 @@ private:
 
     uint8_t* display_buffer;
     SPIClass& spiRef;
+    bool pending_region_valid = false;
+    int16_t pending_x = 0;
+    int16_t pending_y = 0;
+    int16_t pending_width = 0;
+    int16_t pending_height = 0;
+    bool transfer_busy = false;
 
     void address();
     void Write_Register(uint8_t idat);
     void Write_Parameter(uint8_t ddat);
     void writePackedPoint(uint16_t x, uint16_t y, bool enabled);
+    void markPendingRegion(int16_t x, int16_t y, int16_t width, int16_t height);
 };
 
 #endif

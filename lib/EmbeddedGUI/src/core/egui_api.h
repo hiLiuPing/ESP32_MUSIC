@@ -117,6 +117,8 @@ void egui_api_timer_start(egui_core_t *core, uint32_t ms);
 void egui_api_timer_stop(egui_core_t *core);
 /** Get the current platform tick in milliseconds through the process-global platform. */
 uint32_t egui_api_timer_get_current_core(egui_core_t *core);
+/** Read a microsecond timer when available, otherwise milliseconds converted to microseconds. */
+uint32_t egui_api_timer_get_current_us_core(egui_core_t *core);
 /** Get the current platform tick in milliseconds through the process-global platform. */
 uint32_t egui_api_timer_get_current(void);
 /** Sleep for `ms` milliseconds using the process-global platform. */

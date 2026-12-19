@@ -111,6 +111,7 @@ void ST7305_2p9_BW_DisplayDriver::blitRgb565(int16_t x, int16_t y,
             writePackedPoint(physical_x, physical_y, luminance < threshold);
         }
     }
+    markPendingRegion(x, y, width, height);
 }
 
 void ST7305_2p9_BW_DisplayDriver::blitMono1(int16_t x, int16_t y, int16_t width,
@@ -122,6 +123,7 @@ void ST7305_2p9_BW_DisplayDriver::blitMono1(int16_t x, int16_t y, int16_t width,
     st7305_mono1_blit(display_buffer, static_cast<uint16_t>(x), static_cast<uint16_t>(y),
                       static_cast<uint16_t>(width), static_cast<uint16_t>(height), pixels,
                       stride_bytes);
+    markPendingRegion(x, y, width, height);
 }
 
 void ST7305_2p9_BW_DisplayDriver::setQuantizeMode(ST7305QuantizeMode mode) {
@@ -183,11 +185,121 @@ void ST7305_2p9_BW_DisplayDriver::writePoint(uint x, uint y, uint16_t data) {
 }
 
 void ST7305_2p9_BW_DisplayDriver::display() {
+    if (pending_region_valid) {
+        const int32_t area = static_cast<int32_t>(pending_width) * pending_height;
+        const int32_t screen_area = static_cast<int32_t>(384) * 168;
+        const bool use_partial = area * 100 < screen_area * 60;
+        if (use_partial) {
+            displayPartial(pending_x, pending_y, pending_width, pending_height);
+        } else {
+            address();
+            digitalWrite(DC_PIN, HIGH);
+            digitalWrite(CS_PIN, LOW);
+            transfer_busy = true;
+            spiRef.writeBytes(display_buffer, DISPLAY_BUFFER_LENGTH);
+            digitalWrite(CS_PIN, HIGH);
+            transfer_busy = false;
+        }
+        pending_region_valid = false;
+        return;
+    }
     address();
     digitalWrite(DC_PIN, HIGH);
     digitalWrite(CS_PIN, LOW);
+    transfer_busy = true;
     spiRef.writeBytes(display_buffer, DISPLAY_BUFFER_LENGTH);
     digitalWrite(CS_PIN, HIGH);
+    transfer_busy = false;
+}
+
+void ST7305_2p9_BW_DisplayDriver::displayPartial(int16_t x, int16_t y, int16_t width, int16_t height) {
+    if (width <= 0 || height <= 0) return;
+    const int16_t logical_x0 = max<int16_t>(0, x);
+    const int16_t logical_y0 = max<int16_t>(0, y);
+    const int16_t logical_x1 = min<int16_t>(384, x + width);
+    const int16_t logical_y1 = min<int16_t>(168, y + height);
+    if (logical_x0 >= logical_x1 || logical_y0 >= logical_y1) return;
+
+    const uint16_t physical_x0 = static_cast<uint16_t>(167 - (logical_y1 - 1));
+    const uint16_t physical_x1 = static_cast<uint16_t>(167 - logical_y0);
+    const uint16_t physical_y0 = static_cast<uint16_t>(logical_x0);
+    const uint16_t physical_y1 = static_cast<uint16_t>(logical_x1 - 1);
+    /* ST7305 column addresses are 12 physical pixels (three packed bytes),
+     * while the framebuffer stores four pixels per byte.  Expanding the
+     * window to complete 12 pixel groups preserves edge bits because the
+     * source is the complete shadow framebuffer. */
+    const uint16_t group_x0 = static_cast<uint16_t>(physical_x0 / 12U);
+    const uint16_t group_x1 = static_cast<uint16_t>(physical_x1 / 12U);
+    const uint16_t row_y0 = static_cast<uint16_t>(physical_y0 >> 1);
+    const uint16_t row_y1 = static_cast<uint16_t>(physical_y1 >> 1);
+    const uint8_t col_start = static_cast<uint8_t>(0x17U + group_x0);
+    const uint8_t col_end = static_cast<uint8_t>(0x17U + group_x1);
+
+    Write_Register(0x2A);
+    Write_Parameter(col_start);
+    Write_Parameter(col_end);
+    Write_Register(0x2B);
+    Write_Parameter(static_cast<uint8_t>(row_y0));
+    Write_Parameter(static_cast<uint8_t>(row_y1));
+    Write_Register(0x2C);
+    digitalWrite(DC_PIN, HIGH);
+    digitalWrite(CS_PIN, LOW);
+    transfer_busy = true;
+    const uint16_t byte_x0 = static_cast<uint16_t>(group_x0 * 3U);
+    const uint16_t bytes_per_row = static_cast<uint16_t>((group_x1 - group_x0 + 1U) * 3U);
+    for (uint16_t row = row_y0; row <= row_y1; ++row) {
+        spiRef.writeBytes(display_buffer + static_cast<uint32_t>(row) * LCD_DATA_WIDTH + byte_x0,
+                          bytes_per_row);
+    }
+    digitalWrite(CS_PIN, HIGH);
+    transfer_busy = false;
+}
+
+void ST7305_2p9_BW_DisplayDriver::markPendingRegion(int16_t x, int16_t y,
+                                                    int16_t width, int16_t height) {
+    if (width <= 0 || height <= 0) return;
+    const int16_t x0 = max<int16_t>(0, x);
+    const int16_t y0 = max<int16_t>(0, y);
+    const int16_t x1 = min<int16_t>(384, static_cast<int16_t>(x + width));
+    const int16_t y1 = min<int16_t>(168, static_cast<int16_t>(y + height));
+    if (x0 >= x1 || y0 >= y1) return;
+    if (!pending_region_valid) {
+        pending_x = x0;
+        pending_y = y0;
+        pending_width = static_cast<int16_t>(x1 - x0);
+        pending_height = static_cast<int16_t>(y1 - y0);
+        pending_region_valid = true;
+        return;
+    }
+    const int16_t nx0 = min<int16_t>(pending_x, x0);
+    const int16_t ny0 = min<int16_t>(pending_y, y0);
+    const int16_t nx1 = max<int16_t>(static_cast<int16_t>(pending_x + pending_width), x1);
+    const int16_t ny1 = max<int16_t>(static_cast<int16_t>(pending_y + pending_height), y1);
+    pending_x = nx0;
+    pending_y = ny0;
+    pending_width = static_cast<int16_t>(nx1 - nx0);
+    pending_height = static_cast<int16_t>(ny1 - ny0);
+}
+
+void ST7305_2p9_BW_DisplayDriver::startPartialTransfer(int16_t x, int16_t y,
+                                                        int16_t width, int16_t height,
+                                                        const uint8_t *data,
+                                                        uint16_t stride_bytes) {
+    (void)data;
+    (void)stride_bytes;
+    /* The Arduino fallback owns a complete packed shadow buffer.  Queue the
+     * requested region and let display() perform one bounded synchronous
+     * transfer.  An IDF DMA implementation can override this hook. */
+    markPendingRegion(x, y, width, height);
+}
+
+bool ST7305_2p9_BW_DisplayDriver::isTransferBusy() const {
+    return transfer_busy;
+}
+
+void ST7305_2p9_BW_DisplayDriver::waitTransferComplete() {
+    /* Synchronous fallback has no outstanding work. */
+    transfer_busy = false;
 }
 
 void ST7305_2p9_BW_DisplayDriver::Initial_ST7305() {

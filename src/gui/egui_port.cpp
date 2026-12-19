@@ -25,6 +25,10 @@ uint32_t get_tick_ms() {
     return millis();
 }
 
+uint32_t get_tick_us() {
+    return micros();
+}
+
 egui_base_t interrupt_disable() {
     portENTER_CRITICAL(&egui_lock);
     return 0;
@@ -38,6 +42,7 @@ const egui_platform_ops_t platform_ops = {
     .assert_handler = assert_handler,
     .delay = delay_ms,
     .get_tick_ms = get_tick_ms,
+    .get_tick_us = get_tick_us,
     .interrupt_disable = interrupt_disable,
     .interrupt_enable = interrupt_enable,
     .load_external_resource = nullptr,

@@ -2,6 +2,7 @@
 #define _EGUI_VIEW_SLIDER_H_
 
 #include "egui_view.h"
+#include "anim/egui_spring_binding.h"
 
 /* Set up for C function definitions, even when using C++ */
 #ifdef __cplusplus
@@ -30,6 +31,15 @@ struct egui_view_slider
     egui_color_t track_color;
     egui_color_t active_color;
     egui_color_t thumb_color;
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_position;
+    uint32_t spring_touch_time_ms;
+    egui_float_t spring_touch_velocity;
+    uint8_t spring_touch_velocity_valid;
+    uint8_t spring_position_enabled;
+    uint8_t spring_applied_percent;
+#endif
 };
 
 // ============== Slider Params ==============
@@ -74,6 +84,11 @@ egui_color_t egui_view_slider_get_thumb_color(egui_view_t *self);
 void egui_view_slider_on_draw(egui_view_t *self);
 /** Initialize the slider widget with default colors and range. */
 void egui_view_slider_init(egui_view_t *self, egui_core_t *core);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Enable continuous visual thumb motion and spring release. Passing NULL disables it. */
+void egui_view_slider_set_spring_position(egui_view_t *self, const egui_spring_spec_t *spec);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

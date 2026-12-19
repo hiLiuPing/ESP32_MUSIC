@@ -101,6 +101,64 @@ static uint8_t egui_view_menu_normalize_selected_index(egui_view_menu_t *local)
     return local->selected_index;
 }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_menu_spring_sync(egui_view_t *self);
+
+static void egui_view_menu_spring_apply(egui_spring_driver_t *driver, egui_float_t value, void *user_data)
+{
+    egui_view_menu_t *local = (egui_view_menu_t *)user_data;
+    egui_dim_t quantized;
+    int32_t rounded = (int32_t)(value >= EGUI_FLOAT_VALUE(0.0F) ? value + EGUI_FLOAT_VALUE(0.5F) : value - EGUI_FLOAT_VALUE(0.5F));
+#if !EGUI_CONFIG_PERFORMANCE_USE_FLOAT
+    rounded >>= EGUI_FLOAT_FRAC;
+#endif
+    quantized = (egui_dim_t)rounded;
+    if (driver == &local->spring_select_y)
+    {
+        if (local->spring_applied_valid && local->spring_applied_y == quantized)
+        {
+            return;
+        }
+        local->spring_applied_y = quantized;
+    }
+    else
+    {
+        if (local->spring_applied_valid && local->spring_applied_height == quantized)
+        {
+            return;
+        }
+        local->spring_applied_height = quantized;
+    }
+    local->spring_applied_valid = 1U;
+    egui_view_invalidate((egui_view_t *)local);
+}
+
+static void egui_view_menu_spring_sync(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_menu_t);
+    const egui_view_menu_page_t *page;
+    egui_float_t target_y;
+    egui_float_t target_h;
+
+    if (self == NULL || !local->spring_selection_enabled || local->pages == NULL ||
+        local->current_page >= local->page_count)
+    {
+        return;
+    }
+    page = &local->pages[local->current_page];
+    if (local->selected_index == EGUI_VIEW_MENU_SELECTED_NONE || local->selected_index >= page->item_count)
+    {
+        return;
+    }
+    target_y = (egui_float_t)EGUI_FLOAT_VALUE_INT(
+            self->region.location.y + local->header_height +
+            (egui_dim_t)local->selected_index * local->item_height);
+    target_h = (egui_float_t)EGUI_FLOAT_VALUE_INT(local->item_height);
+    egui_spring_driver_retarget(&local->spring_select_y, target_y);
+    egui_spring_driver_retarget(&local->spring_select_height, target_h);
+}
+#endif
+
 #if EGUI_CONFIG_FUNCTION_SUPPORT_TOUCH || EGUI_CONFIG_FUNCTION_SUPPORT_KEY
 static void egui_view_menu_set_selected_index(egui_view_t *self, uint8_t index)
 {
@@ -122,6 +180,9 @@ static void egui_view_menu_set_selected_index(egui_view_t *self, uint8_t index)
     {
         local->selected_index = index;
         egui_view_invalidate(self);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        egui_view_menu_spring_sync(self);
+#endif
     }
 }
 #endif
@@ -137,6 +198,9 @@ void egui_view_menu_set_pages(egui_view_t *self, const egui_view_menu_page_t *pa
     local->pressed_index = EGUI_VIEW_MENU_PRESSED_NONE;
     local->selected_index = EGUI_VIEW_MENU_SELECTED_NONE;
     egui_view_menu_normalize_selected_index(local);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_view_menu_spring_sync(self);
+#endif
     egui_view_set_pressed(self, false);
     egui_view_invalidate(self);
 }
@@ -178,6 +242,9 @@ void egui_view_menu_navigate_to(egui_view_t *self, uint8_t page_index)
     local->pressed_index = EGUI_VIEW_MENU_PRESSED_NONE;
     local->selected_index = EGUI_VIEW_MENU_SELECTED_NONE;
     egui_view_menu_normalize_selected_index(local);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_view_menu_spring_sync(self);
+#endif
     egui_view_set_pressed(self, false);
     egui_view_invalidate(self);
 }
@@ -223,6 +290,9 @@ void egui_view_menu_go_back(egui_view_t *self)
         local->pressed_index = EGUI_VIEW_MENU_PRESSED_NONE;
         local->selected_index = EGUI_VIEW_MENU_SELECTED_NONE;
         egui_view_menu_normalize_selected_index(local);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        egui_view_menu_spring_sync(self);
+#endif
         egui_view_set_pressed(self, false);
         egui_view_invalidate(self);
     }
@@ -483,6 +553,44 @@ void egui_view_menu_on_draw(egui_view_t *self)
         egui_canvas_draw_text_in_rect(canvas, font, page->title, &title_rect, EGUI_ALIGN_CENTER, local->header_text_color, EGUI_ALPHA_100);
     }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    uint8_t spring_highlight_active = 0U;
+    egui_region_t spring_rect = {{0, 0}, {0, 0}};
+    if (local->spring_selection_enabled && self->is_focused &&
+        local->selected_index != EGUI_VIEW_MENU_SELECTED_NONE && local->selected_index < page->item_count)
+    {
+        egui_dim_t spring_y = local->spring_applied_y;
+        egui_dim_t spring_h = local->spring_applied_height;
+        const egui_dim_t items_top = y + hdr_h;
+        const egui_dim_t items_bottom = y + region.size.height;
+        if (spring_y < items_top)
+        {
+            spring_h -= items_top - spring_y;
+            spring_y = items_top;
+        }
+        if (spring_y + spring_h > items_bottom)
+        {
+            spring_h = items_bottom - spring_y;
+        }
+        if (spring_h > 0)
+        {
+            spring_rect.location.x = x;
+            spring_rect.location.y = spring_y;
+            spring_rect.size.width = w;
+            spring_rect.size.height = spring_h;
+            spring_highlight_active = 1U;
+            egui_canvas_draw_rectangle_fill(canvas, spring_rect.location.x, spring_rect.location.y,
+                                            spring_rect.size.width, spring_rect.size.height,
+                                            EGUI_THEME_FOCUS, EGUI_ALPHA_20);
+            egui_canvas_draw_rectangle(canvas, spring_rect.location.x, spring_rect.location.y,
+                                       spring_rect.size.width, spring_rect.size.height, 1,
+                                       EGUI_THEME_FOCUS, EGUI_ALPHA_100);
+        }
+    }
+#else
+    const uint8_t spring_highlight_active = 0U;
+#endif
+
     // Each page item occupies one fixed-height row directly below the header.
     uint8_t i;
     for (i = 0; i < page->item_count; i++)
@@ -497,13 +605,25 @@ void egui_view_menu_on_draw(egui_view_t *self)
 #if EGUI_CONFIG_FUNCTION_SUPPORT_FOCUS
         else if (self->is_focused && local->selected_index == i)
         {
-            egui_canvas_draw_rectangle_fill(canvas, x, item_y, w, item_h, EGUI_THEME_FOCUS, EGUI_ALPHA_20);
-            egui_canvas_draw_rectangle(canvas, x, item_y, w, item_h, 1, EGUI_THEME_FOCUS, EGUI_ALPHA_100);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+            if (!spring_highlight_active)
+#endif
+            {
+                egui_canvas_draw_rectangle_fill(canvas, x, item_y, w, item_h, EGUI_THEME_FOCUS, EGUI_ALPHA_20);
+                egui_canvas_draw_rectangle(canvas, x, item_y, w, item_h, 1, EGUI_THEME_FOCUS, EGUI_ALPHA_100);
+            }
         }
 #endif
         else
         {
-            egui_canvas_draw_rectangle_fill(canvas, x, item_y, w, item_h, local->item_color, EGUI_ALPHA_100);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+            if (!(spring_highlight_active &&
+                  !(item_y + item_h <= spring_rect.location.y ||
+                    item_y >= spring_rect.location.y + spring_rect.size.height)))
+#endif
+            {
+                egui_canvas_draw_rectangle_fill(canvas, x, item_y, w, item_h, local->item_color, EGUI_ALPHA_100);
+            }
         }
 
         // Leading icons and trailing submenu arrows both shrink the available text span.
@@ -847,6 +967,12 @@ void egui_view_menu_init(egui_view_t *self, egui_core_t *core)
     local->pressed_index = EGUI_VIEW_MENU_PRESSED_NONE;
     local->selected_index = EGUI_VIEW_MENU_SELECTED_NONE;
     local->on_item_click = NULL;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    local->spring_selection_enabled = 0U;
+    local->spring_applied_valid = 0U;
+    local->spring_applied_y = 0;
+    local->spring_applied_height = 0;
+#endif
 
 #if EGUI_CONFIG_FUNCTION_SUPPORT_SHADOW
     {
@@ -865,6 +991,47 @@ void egui_view_menu_init(egui_view_t *self, egui_core_t *core)
 
     egui_view_set_view_name(self, "egui_view_menu");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void egui_view_menu_set_spring_selection(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_menu_t);
+    egui_dim_t initial_y;
+    if (self == NULL)
+    {
+        return;
+    }
+    if (spec == NULL)
+    {
+        if (local->spring_selection_enabled)
+        {
+            egui_spring_driver_stop(&local->spring_select_y, EGUI_SPRING_STOP_FREEZE);
+            egui_spring_driver_stop(&local->spring_select_height, EGUI_SPRING_STOP_FREEZE);
+        }
+        local->spring_selection_enabled = 0U;
+        local->spring_applied_valid = 0U;
+        egui_view_invalidate(self);
+        return;
+    }
+    initial_y = self->region.location.y + local->header_height;
+    egui_spring_driver_init(&local->spring_select_y, spec,
+                            (egui_float_t)EGUI_FLOAT_VALUE_INT(initial_y),
+                            EGUI_FLOAT_VALUE(1.0F));
+    egui_spring_driver_init(&local->spring_select_height, spec,
+                            (egui_float_t)EGUI_FLOAT_VALUE_INT(local->item_height),
+                            EGUI_FLOAT_VALUE(1.0F));
+    egui_animation_target_view_set(&local->spring_select_y.base, self);
+    egui_animation_target_view_set(&local->spring_select_height.base, self);
+    egui_spring_driver_set_apply_cb(&local->spring_select_y, egui_view_menu_spring_apply, local);
+    egui_spring_driver_set_apply_cb(&local->spring_select_height, egui_view_menu_spring_apply, local);
+    local->spring_selection_enabled = 1U;
+    local->spring_applied_y = initial_y;
+    local->spring_applied_height = local->item_height;
+    local->spring_applied_valid = 1U;
+    egui_view_menu_spring_sync(self);
+    egui_view_invalidate(self);
+}
+#endif
 
 /** Apply geometry plus header and row sizing from a parameter block. */
 void egui_view_menu_apply_params(egui_view_t *self, const egui_view_menu_params_t *params)

@@ -2,6 +2,7 @@
 #define _EGUI_VIEW_CARD_H_
 
 #include "egui_view_group.h"
+#include "anim/egui_spring_binding.h"
 
 /* Set up for C function definitions, even when using C++ */
 #ifdef __cplusplus
@@ -25,6 +26,14 @@ struct egui_view_card
     egui_color_t bg_color;
     egui_alpha_t bg_alpha;
     uint8_t bg_color_custom; // 1 when callers override the theme-provided fill color.
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_scale_t spring_scale;
+    egui_spring_alpha_t spring_alpha;
+    egui_spring_group_t spring_group;
+    uint8_t spring_entrance_enabled;
+    uint8_t spring_showing;
+#endif
 };
 
 // ============== Card Params ==============
@@ -73,6 +82,13 @@ void egui_view_card_layout_childs(egui_view_t *self, uint8_t is_horizontal, uint
 void egui_view_card_on_draw(egui_view_t *self);
 /** Initialize a group-style card with themed background, border, and shadow defaults. */
 void egui_view_card_init(egui_view_t *self, egui_core_t *core);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Configure parallel scale+alpha entrance motion. The card starts hidden at 0.92 scale. */
+void egui_view_card_set_spring_entrance(egui_view_t *self, const egui_spring_spec_t *spec);
+/** Show or reverse-hide the card using the configured spring group. */
+void egui_view_card_spring_show(egui_view_t *self, uint8_t show);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

@@ -320,9 +320,61 @@ void egui_view_button_on_draw(egui_view_t *self)
     egui_view_button_draw_content(canvas, local, &text_region, text_color, text_alpha);
 }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static egui_float_t egui_view_button_pressed_scale(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    return local->spring_press_scale;
+}
+
+static void egui_view_button_spring_sync(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    const uint8_t pressed = self->is_pressed ? 1U : 0U;
+    if (!local->spring_press_enabled || pressed == local->spring_press_applied)
+    {
+        return;
+    }
+    local->spring_press_applied = pressed;
+    egui_spring_scale_set_target(&local->spring_press,
+                                 pressed ? egui_view_button_pressed_scale(self)
+                                         : EGUI_FLOAT_VALUE(1.0F));
+}
+
+static int egui_view_button_dispatch_touch_spring(egui_view_t *self, egui_motion_event_t *event)
+{
+    int consumed = egui_view_dispatch_touch_event(self, event);
+    egui_view_button_spring_sync(self);
+    return consumed;
+}
+
+#if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
+static int egui_view_button_dispatch_key_spring(egui_view_t *self, egui_key_event_t *event)
+{
+    int consumed = egui_view_dispatch_key_event(self, event);
+    egui_view_button_spring_sync(self);
+    return consumed;
+}
+#endif
+
+static void egui_view_button_on_detach_spring(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    if (local->spring_press_enabled)
+    {
+        egui_spring_scale_stop(&local->spring_press, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_view_on_detach_from_window(self);
+}
+#endif
+
 /* Use standard view behavior and replace only the draw hook with button-specific rendering. */
 const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_button_t) = {
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .dispatch_touch_event = egui_view_button_dispatch_touch_spring,
+#else
         .dispatch_touch_event = egui_view_dispatch_touch_event,
+#endif
         .on_touch_event = egui_view_on_touch_event,
         .on_intercept_touch_event = egui_view_on_intercept_touch_event,
         .compute_scroll = egui_view_compute_scroll,
@@ -331,9 +383,17 @@ const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_button_t) = {
         .draw = egui_view_draw,
         .on_attach_to_window = egui_view_on_attach_to_window,
         .on_draw = egui_view_button_on_draw,
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .on_detach_from_window = egui_view_button_on_detach_spring,
+#else
         .on_detach_from_window = egui_view_on_detach_from_window,
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .dispatch_key_event = egui_view_button_dispatch_key_spring,
+#else
         .dispatch_key_event = egui_view_dispatch_key_event,
+#endif
         .on_key_event = egui_view_on_key_event,
 #endif
 };
@@ -348,6 +408,11 @@ void egui_view_button_init(egui_view_t *self, egui_core_t *core)
     local->icon = NULL;
     local->icon_font = NULL;
     local->icon_text_gap = 6;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    local->spring_press_enabled = 0U;
+    local->spring_press_applied = 0U;
+    local->spring_press_scale = EGUI_FLOAT_VALUE(0.94F);
+#endif
     egui_view_set_clickable(self, 1);
 #if EGUI_CONFIG_FUNCTION_SUPPORT_FOCUS
     self->is_focusable = true;
@@ -381,6 +446,75 @@ void egui_view_button_init(egui_view_t *self, egui_core_t *core)
 
     egui_view_set_view_name(self, "egui_view_button");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void egui_view_button_set_spring_press(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    if (self == NULL)
+    {
+        return;
+    }
+    if (spec == NULL)
+    {
+        if (local->spring_press_enabled)
+        {
+            egui_spring_scale_stop(&local->spring_press, EGUI_SPRING_STOP_FREEZE);
+            egui_spring_scale_reset_baseline(&local->spring_press, &self->region);
+        }
+        local->spring_press_enabled = 0U;
+        local->spring_press_applied = self->is_pressed ? 1U : 0U;
+        return;
+    }
+    egui_spring_scale_init(&local->spring_press, self, spec, EGUI_ANIMATION_RESIZE_MODE_CENTER);
+    egui_spring_scale_set_limits(&local->spring_press, EGUI_FLOAT_VALUE(0.5F), EGUI_FLOAT_VALUE(2.0F));
+    local->spring_press_enabled = 1U;
+    local->spring_press_applied = self->is_pressed ? 1U : 0U;
+    if (self->is_pressed)
+    {
+        egui_spring_scale_snap(&local->spring_press, EGUI_FLOAT_VALUE(0.94F));
+    }
+}
+
+void egui_view_button_set_spring_press_target(egui_view_t *self, egui_float_t pressed_scale)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    if (self == NULL || !local->spring_press_enabled)
+    {
+        return;
+    }
+    if (pressed_scale < EGUI_FLOAT_VALUE(0.5F))
+    {
+        pressed_scale = EGUI_FLOAT_VALUE(0.5F);
+    }
+    if (pressed_scale > EGUI_FLOAT_VALUE(1.0F))
+    {
+        pressed_scale = EGUI_FLOAT_VALUE(1.0F);
+    }
+    local->spring_press_scale = pressed_scale;
+    if (self->is_pressed)
+    {
+        egui_spring_scale_set_target(&local->spring_press, pressed_scale);
+    }
+}
+
+void egui_view_button_set_spring_pressed(egui_view_t *self, uint8_t pressed)
+{
+    EGUI_LOCAL_INIT(egui_view_button_t);
+    if (self == NULL || !local->spring_press_enabled)
+    {
+        return;
+    }
+    pressed = pressed ? 1U : 0U;
+    if (pressed != local->spring_press_applied)
+    {
+        local->spring_press_applied = pressed;
+        egui_spring_scale_set_target(&local->spring_press,
+                                     pressed ? egui_view_button_pressed_scale(self)
+                                             : EGUI_FLOAT_VALUE(1.0F));
+    }
+}
+#endif
 
 /** Reuse the label parameter application path because the button shares the same text fields. */
 void egui_view_button_apply_params(egui_view_t *self, const egui_view_label_params_t *params)

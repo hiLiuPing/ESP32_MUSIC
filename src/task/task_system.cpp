@@ -88,9 +88,13 @@ void task_system_init() {
     require_task(xTaskCreate(hardware_init_task, "HardwareInit", 8192, nullptr, 5, nullptr),
                  "HardwareInit");
 #if MONO1_SELFTEST_ENABLE
+    require_task(xTaskCreate(user_KeyTask, "KeyTask", 3072, nullptr, 3, nullptr),
+                 "KeyTask");
+    require_task(xTaskCreate(user_KeyManllegeTask, "KeyMgrTask", 3072, nullptr, 3, nullptr),
+                 "KeyMgrTask");
     require_task(xTaskCreatePinnedToCore(gui_task, "Gui", 16384, nullptr, 2, nullptr, 0),
                  "Gui");
-    Serial.println("[BOOT] MONO1 self-test: only HardwareInit and Gui tasks enabled");
+    Serial.println("[BOOT] MONO1 Spring tests: HardwareInit, KeyTask, KeyMgrTask, Gui enabled");
 #else
     require_task(xTaskCreate(user_KeyTask, "KeyTask", 3072, nullptr, 3, nullptr),
                  "KeyTask");

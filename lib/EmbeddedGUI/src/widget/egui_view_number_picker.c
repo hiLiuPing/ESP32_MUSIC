@@ -70,6 +70,50 @@ static void egui_view_number_picker_invalidate_zone(egui_view_t *self, int8_t zo
     egui_view_invalidate_region(self, &zone_region);
 }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static int16_t egui_view_number_picker_spring_round(egui_float_t value)
+{
+    int32_t rounded;
+#if EGUI_CONFIG_PERFORMANCE_USE_FLOAT
+    rounded = (int32_t)(value >= 0.0F ? value + 0.5F : value - 0.5F);
+#else
+    rounded = value >= 0 ? (int32_t)((value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC)
+                         : -(int32_t)((-value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC);
+#endif
+    if (rounded < -32768)
+    {
+        rounded = -32768;
+    }
+    if (rounded > 32767)
+    {
+        rounded = 32767;
+    }
+    return (int16_t)rounded;
+}
+
+static void egui_view_number_picker_spring_apply(egui_spring_driver_t *driver, egui_float_t value, void *user_data)
+{
+    egui_view_number_picker_t *local = (egui_view_number_picker_t *)user_data;
+    const int16_t next = egui_view_number_picker_spring_round(value);
+    EGUI_UNUSED(driver);
+    if (next != local->spring_display_value)
+    {
+        local->spring_display_value = next;
+        egui_view_number_picker_invalidate_zone((egui_view_t *)local, 0);
+    }
+}
+
+static void egui_view_number_picker_spring_sync(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_number_picker_t);
+    if (local->spring_value_enabled)
+    {
+        egui_spring_driver_retarget(&local->spring_value,
+                                    (egui_float_t)EGUI_FLOAT_VALUE_INT(local->value));
+    }
+}
+#endif
+
 void egui_view_number_picker_set_on_value_changed_listener(egui_view_t *self, egui_view_on_number_changed_listener_t listener)
 {
     EGUI_LOCAL_INIT(egui_view_number_picker_t);
@@ -106,6 +150,9 @@ void egui_view_number_picker_set_value(egui_view_t *self, int16_t value)
         }
         // The numeric text lives in the middle zone, so only that area needs refresh.
         egui_view_number_picker_invalidate_zone(self, 0);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        egui_view_number_picker_spring_sync(self);
+#endif
     }
 }
 
@@ -133,6 +180,9 @@ void egui_view_number_picker_set_range(egui_view_t *self, int16_t min_value, int
     {
         local->value = max_value;
     }
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_view_number_picker_spring_sync(self);
+#endif
     egui_view_invalidate(self);
 }
 
@@ -316,7 +366,12 @@ void egui_view_number_picker_on_draw(egui_view_t *self)
         egui_view_number_picker_local_region_to_screen(self, &mid_rect, &screen_rect);
         if (local->font != NULL && egui_canvas_is_region_active(canvas, &screen_rect))
         {
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+            egui_sprintf_int(local->text_buf, sizeof(local->text_buf),
+                             local->spring_value_enabled ? local->spring_display_value : local->value);
+#else
             egui_sprintf_int(local->text_buf, sizeof(local->text_buf), local->value);
+#endif
             egui_canvas_draw_text_in_rect(canvas, local->font, local->text_buf, &mid_rect, EGUI_ALIGN_CENTER, local->text_color, local->alpha);
         }
     }
@@ -514,6 +569,18 @@ static int egui_view_number_picker_on_key_event(egui_view_t *self, egui_key_even
 }
 #endif
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_number_picker_on_detach_spring(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_number_picker_t);
+    if (local->spring_value_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_value, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_view_on_detach_from_window(self);
+}
+#endif
+
 const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_number_picker_t) = {
         .dispatch_touch_event = egui_view_dispatch_touch_event,
 #if EGUI_CONFIG_FUNCTION_SUPPORT_TOUCH
@@ -528,7 +595,11 @@ const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_number_picker_t) = {
         .draw = egui_view_draw,
         .on_attach_to_window = egui_view_on_attach_to_window,
         .on_draw = egui_view_number_picker_on_draw,
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .on_detach_from_window = egui_view_number_picker_on_detach_spring,
+#else
         .on_detach_from_window = egui_view_on_detach_from_window,
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
         .dispatch_key_event = egui_view_dispatch_key_event,
         .on_key_event = egui_view_number_picker_on_key_event,
@@ -557,12 +628,48 @@ void egui_view_number_picker_init(egui_view_t *self, egui_core_t *core)
     local->icon_dec = EGUI_ICON_MS_KEYBOARD_ARROW_DOWN;
     local->icon_font = NULL;
     local->pressed_zone = 0;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    local->spring_value_enabled = 0U;
+    local->spring_display_value = 0;
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_FOCUS
     self->is_focusable = true;
 #endif
 
     egui_view_set_view_name(self, "egui_view_number_picker");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void egui_view_number_picker_set_spring_value(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_number_picker_t);
+    if (self == NULL)
+    {
+        return;
+    }
+    if (spec == NULL)
+    {
+        if (local->spring_value_enabled)
+        {
+            egui_spring_driver_stop(&local->spring_value, EGUI_SPRING_STOP_FREEZE);
+            egui_spring_driver_snap(&local->spring_value,
+                                    (egui_float_t)EGUI_FLOAT_VALUE_INT(local->value));
+        }
+        local->spring_value_enabled = 0U;
+        local->spring_display_value = local->value;
+        egui_view_number_picker_invalidate_zone(self, 0);
+        return;
+    }
+    egui_spring_driver_init(&local->spring_value, spec,
+                            (egui_float_t)EGUI_FLOAT_VALUE_INT(local->value),
+                            EGUI_FLOAT_VALUE(1.0F));
+    egui_animation_target_view_set(&local->spring_value.base, self);
+    egui_spring_driver_set_apply_cb(&local->spring_value, egui_view_number_picker_spring_apply, local);
+    local->spring_value_enabled = 1U;
+    local->spring_display_value = local->value;
+    egui_view_number_picker_invalidate_zone(self, 0);
+}
+#endif
 
 void egui_view_number_picker_apply_params(egui_view_t *self, const egui_view_number_picker_params_t *params)
 {
@@ -573,6 +680,14 @@ void egui_view_number_picker_apply_params(egui_view_t *self, const egui_view_num
     local->value = params->value;
     local->min_value = params->min_value;
     local->max_value = params->max_value;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_value_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_value, EGUI_SPRING_STOP_FREEZE);
+        egui_spring_driver_snap(&local->spring_value,
+                                (egui_float_t)EGUI_FLOAT_VALUE_INT(local->value));
+    }
+#endif
 
     egui_view_invalidate(self);
 }

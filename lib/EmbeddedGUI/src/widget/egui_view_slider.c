@@ -66,6 +66,72 @@ static uint8_t egui_view_slider_value_to_percent(const egui_view_slider_t *local
     return (uint8_t)(((uint32_t)value * 100u + (uint32_t)max_value / 2u) / (uint32_t)max_value);
 }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static uint8_t egui_view_slider_spring_round_percent(egui_float_t value)
+{
+    int32_t rounded;
+#if EGUI_CONFIG_PERFORMANCE_USE_FLOAT
+    rounded = (int32_t)(value + 0.5F);
+#else
+    rounded = (int32_t)((value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC);
+#endif
+    if (rounded < 0)
+    {
+        rounded = 0;
+    }
+    if (rounded > 100)
+    {
+        rounded = 100;
+    }
+    return (uint8_t)rounded;
+}
+
+static uint8_t egui_view_slider_spring_percent(const egui_view_slider_t *local)
+{
+    if (local == NULL || !local->spring_position_enabled)
+    {
+        return 0;
+    }
+    return egui_view_slider_spring_round_percent(egui_spring_driver_get_value(&local->spring_position));
+}
+
+static void egui_view_slider_spring_apply(egui_spring_driver_t *driver, egui_float_t value, void *user_data)
+{
+    egui_view_slider_t *local = (egui_view_slider_t *)user_data;
+    const uint8_t percent = egui_view_slider_spring_round_percent(value);
+    EGUI_UNUSED(driver);
+    if (percent != local->spring_applied_percent)
+    {
+        local->spring_applied_percent = percent;
+        egui_view_invalidate((egui_view_t *)local);
+    }
+}
+
+static void egui_view_slider_spring_retarget_logical(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_slider_t);
+    const egui_float_t target =
+            (egui_float_t)EGUI_FLOAT_VALUE_INT(egui_view_slider_value_to_percent(local, local->value));
+    egui_spring_driver_retarget(&local->spring_position, target);
+}
+
+static void egui_view_slider_spring_release(egui_view_t *self, uint8_t cancelled)
+{
+    EGUI_LOCAL_INIT(egui_view_slider_t);
+    if (!local->spring_position_enabled)
+    {
+        return;
+    }
+    egui_view_slider_spring_retarget_logical(self);
+    if (!cancelled && local->spring_touch_velocity_valid)
+    {
+        egui_spring_driver_impulse(&local->spring_position, local->spring_touch_velocity);
+    }
+    local->spring_touch_velocity_valid = 0U;
+    local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+}
+#endif
+
 /**
  * @brief Register the callback fired after value changes.
  */
@@ -255,6 +321,12 @@ void egui_view_slider_set_value(egui_view_t *self, uint8_t value)
 #endif
 
         egui_view_slider_invalidate_value_change(self, local, old_value);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        if (local->spring_position_enabled && !local->is_dragging)
+        {
+            egui_view_slider_spring_retarget_logical(self);
+        }
+#endif
     }
 }
 
@@ -335,7 +407,8 @@ egui_color_t egui_view_slider_get_thumb_color(egui_view_t *self)
 /**
  * @brief Convert one touch x position into a new slider value.
  */
-static void egui_view_slider_update_value_from_touch(egui_view_t *self, egui_dim_t touch_x)
+static void egui_view_slider_update_value_from_touch(egui_view_t *self, egui_dim_t touch_x,
+                                                     uint32_t event_time_ms)
 {
     EGUI_LOCAL_INIT(egui_view_slider_t);
     egui_view_linear_value_metrics_t metrics;
@@ -351,6 +424,44 @@ static void egui_view_slider_update_value_from_touch(egui_view_t *self, egui_dim
 
     percent = egui_view_linear_value_get_value_from_local_x(&metrics, local_x);
     uint8_t new_value = egui_view_slider_percent_to_value(local, percent);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_position_enabled)
+    {
+        if (local->spring_touch_velocity_valid && event_time_ms > local->spring_touch_time_ms)
+        {
+            const uint32_t dt_ms = event_time_ms - local->spring_touch_time_ms;
+            if (dt_ms <= 200U)
+            {
+                const int32_t delta = (int32_t)percent - (int32_t)local->spring_applied_percent;
+                int32_t velocity = delta * 1000 / (int32_t)dt_ms;
+                if (velocity > 1200)
+                {
+                    velocity = 1200;
+                }
+                if (velocity < -1200)
+                {
+                    velocity = -1200;
+                }
+                local->spring_touch_velocity = (egui_float_t)EGUI_FLOAT_VALUE_INT(velocity);
+            }
+            else
+            {
+                local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+            }
+        }
+        else
+        {
+            local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+        }
+        local->spring_touch_time_ms = event_time_ms;
+        local->spring_touch_velocity_valid = 1U;
+        egui_spring_driver_stop(&local->spring_position, EGUI_SPRING_STOP_FREEZE);
+        egui_spring_driver_snap(&local->spring_position,
+                                (egui_float_t)EGUI_FLOAT_VALUE_INT(percent));
+    }
+#else
+    EGUI_UNUSED(event_time_ms);
+#endif
     egui_view_slider_set_value(self, new_value);
 }
 #endif
@@ -378,7 +489,12 @@ void egui_view_slider_on_draw(egui_view_t *self)
         return;
     }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    percent = local->spring_position_enabled ? egui_view_slider_spring_percent(local)
+                                             : egui_view_slider_value_to_percent(local, local->value);
+#else
     percent = egui_view_slider_value_to_percent(local, local->value);
+#endif
     thumb_x = egui_view_linear_value_get_x(&metrics, percent);
     thumb_y = metrics.center_y;
     track_draw_x = metrics.start_x;
@@ -456,6 +572,10 @@ int egui_view_slider_on_touch_event(egui_view_t *self, egui_motion_event_t *even
         uint8_t old_value = local->value;
 
         local->is_dragging = 1;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        local->spring_touch_velocity_valid = 0U;
+        local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+#endif
 
         // Request parent to not intercept touch events
         if (self->parent != NULL)
@@ -464,7 +584,7 @@ int egui_view_slider_on_touch_event(egui_view_t *self, egui_motion_event_t *even
         }
 
         // Update value from touch position
-        egui_view_slider_update_value_from_touch(self, event->location.x);
+        egui_view_slider_update_value_from_touch(self, event->location.x, event->timestamp);
 
         if (old_value == local->value && egui_view_slider_get_thumb_dirty_region(self, local, local->value, &dirty_region))
         {
@@ -478,7 +598,7 @@ int egui_view_slider_on_touch_event(egui_view_t *self, egui_motion_event_t *even
     {
         if (local->is_dragging)
         {
-            egui_view_slider_update_value_from_touch(self, event->location.x);
+            egui_view_slider_update_value_from_touch(self, event->location.x, event->timestamp);
         }
         break;
     }
@@ -495,6 +615,9 @@ int egui_view_slider_on_touch_event(egui_view_t *self, egui_motion_event_t *even
 
         local->is_dragging = 0;
         egui_view_set_pressed_with_region(self, false, dirty_ptr);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        egui_view_slider_spring_release(self, event->type == EGUI_MOTION_EVENT_ACTION_CANCEL);
+#endif
         break;
     }
     default:
@@ -550,6 +673,18 @@ static int egui_view_slider_on_key_event(egui_view_t *self, egui_key_event_t *ev
 }
 #endif
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_slider_on_detach_spring(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_slider_t);
+    if (local->spring_position_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_position, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_view_on_detach_from_window(self);
+}
+#endif
+
 const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_slider_t) = {
         .dispatch_touch_event = egui_view_dispatch_touch_event,
 #if EGUI_CONFIG_FUNCTION_SUPPORT_TOUCH
@@ -564,7 +699,11 @@ const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_slider_t) = {
         .draw = egui_view_draw,
         .on_attach_to_window = egui_view_on_attach_to_window,
         .on_draw = egui_view_slider_on_draw,
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .on_detach_from_window = egui_view_slider_on_detach_spring,
+#else
         .on_detach_from_window = egui_view_on_detach_from_window,
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
         .dispatch_key_event = egui_view_dispatch_key_event,
         .on_key_event = egui_view_slider_on_key_event,
@@ -590,12 +729,54 @@ void egui_view_slider_init(egui_view_t *self, egui_core_t *core)
     local->track_color = EGUI_THEME_TRACK_BG;
     local->active_color = EGUI_THEME_PRIMARY;
     local->thumb_color = EGUI_THEME_THUMB;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    local->spring_position_enabled = 0U;
+    local->spring_touch_velocity_valid = 0U;
+    local->spring_touch_time_ms = 0U;
+    local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+    local->spring_applied_percent = 0U;
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_FOCUS
     self->is_focusable = true;
 #endif
 
     egui_view_set_view_name(self, "egui_view_slider");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void egui_view_slider_set_spring_position(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_slider_t);
+    uint8_t percent;
+    if (self == NULL)
+    {
+        return;
+    }
+    percent = egui_view_slider_value_to_percent(local, local->value);
+    if (spec == NULL)
+    {
+        if (local->spring_position_enabled)
+        {
+            egui_spring_driver_stop(&local->spring_position, EGUI_SPRING_STOP_FREEZE);
+            egui_spring_driver_snap(&local->spring_position,
+                                    (egui_float_t)EGUI_FLOAT_VALUE_INT(percent));
+        }
+        local->spring_position_enabled = 0U;
+        egui_view_invalidate(self);
+        return;
+    }
+    egui_spring_driver_init(&local->spring_position, spec,
+                            (egui_float_t)EGUI_FLOAT_VALUE_INT(percent),
+                            EGUI_FLOAT_VALUE(1.0F));
+    egui_animation_target_view_set(&local->spring_position.base, self);
+    egui_spring_driver_set_apply_cb(&local->spring_position, egui_view_slider_spring_apply, local);
+    local->spring_position_enabled = 1U;
+    local->spring_applied_percent = percent;
+    local->spring_touch_velocity_valid = 0U;
+    local->spring_touch_velocity = EGUI_FLOAT_VALUE(0.0F);
+    egui_view_invalidate(self);
+}
+#endif
 
 /**
  * @brief Apply geometry and initial value from one parameter block.
@@ -607,6 +788,15 @@ void egui_view_slider_apply_params(egui_view_t *self, const egui_view_slider_par
     self->region = params->region;
 
     local->value = egui_view_slider_clamp_value(local, params->value);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_position_enabled)
+    {
+        const uint8_t percent = egui_view_slider_value_to_percent(local, local->value);
+        egui_spring_driver_stop(&local->spring_position, EGUI_SPRING_STOP_FREEZE);
+        egui_spring_driver_snap(&local->spring_position,
+                                (egui_float_t)EGUI_FLOAT_VALUE_INT(percent));
+    }
+#endif
 
     egui_view_invalidate(self);
 }

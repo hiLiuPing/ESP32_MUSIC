@@ -83,6 +83,10 @@ void egui_debug_update_monitors(egui_core_t *core, uint32_t timestamp);
 #if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
 /** Accumulate one frame's render and flush timing into the performance monitor window. */
 void egui_debug_perf_record_work_time(egui_core_t *core, uint32_t render_time, uint32_t flush_time, uint32_t timestamp);
+void egui_debug_perf_record_frame(egui_core_t *core, uint32_t animation_us, uint32_t layout_us,
+                                  uint32_t render_us, uint32_t flush_wait_us,
+                                  uint32_t dirty_pixels, uint32_t dirty_regions,
+                                  uint32_t tile_count);
 #endif
 #endif
 /** Add one animation object to the core's active animation list. */

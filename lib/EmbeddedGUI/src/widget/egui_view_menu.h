@@ -3,6 +3,7 @@
 
 #include "egui_view.h"
 #include "font/egui_font.h"
+#include "anim/egui_spring_binding.h"
 
 /**
  * @brief Stack-based menu widget that renders one page at a time.
@@ -97,6 +98,15 @@ struct egui_view_menu
     uint8_t selected_index;
     /* Leaf-item activation callback. */
     egui_view_menu_item_click_cb_t on_item_click;
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_select_y;
+    egui_spring_driver_t spring_select_height;
+    egui_dim_t spring_applied_y;
+    egui_dim_t spring_applied_height;
+    uint8_t spring_selection_enabled;
+    uint8_t spring_applied_valid;
+#endif
 };
 
 // ============== Menu Params ==============
@@ -168,6 +178,11 @@ void egui_view_menu_init(egui_view_t *self, egui_core_t *core);
 void egui_view_menu_apply_params(egui_view_t *self, const egui_view_menu_params_t *params);
 /** Initialize a menu and immediately apply its parameter block. */
 void egui_view_menu_init_with_params(egui_view_t *self, egui_core_t *core, const egui_view_menu_params_t *params);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Enable spring-driven focus selection geometry. Passing NULL disables it. */
+void egui_view_menu_set_spring_selection(egui_view_t *self, const egui_spring_spec_t *spec);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

@@ -46,6 +46,9 @@ struct egui_platform_ops
     /** Return a monotonic tick count in milliseconds. */
     uint32_t (*get_tick_ms)(void);
 
+    /** Optional high-resolution monotonic timer for frame profiling. */
+    uint32_t (*get_tick_us)(void);
+
 #if EGUI_CONFIG_PLATFORM_CUSTOM_MEMORY_OP
     /** Fast memory set hook. Leave `NULL` to fall back to the C library. */
     void (*memset_fast)(void *s, int c, int n);

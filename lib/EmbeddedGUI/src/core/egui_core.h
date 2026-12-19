@@ -69,6 +69,25 @@ typedef struct egui_debug_perf_stats
     uint32_t render_count;
     uint32_t total_render_time;
     uint32_t total_flush_time;
+    uint32_t animation_us;
+    uint32_t layout_us;
+    uint32_t render_us;
+    uint32_t flush_wait_us;
+    uint32_t max_frame_work_us;
+    uint32_t frame_dirty_pixels;
+    uint32_t frame_dirty_regions;
+    uint32_t frame_tile_count;
+    uint32_t frame_spring_channels;
+    uint32_t frame_spring_substeps;
+    uint32_t total_animation_us;
+    uint32_t total_layout_us;
+    uint32_t total_render_us;
+    uint32_t total_flush_wait_us;
+    uint32_t total_dirty_pixels;
+    uint32_t total_dirty_regions;
+    uint32_t total_tile_count;
+    uint32_t total_spring_channels;
+    uint32_t total_spring_substeps;
     uint8_t initialized;
 } egui_debug_perf_stats_t;
 #endif

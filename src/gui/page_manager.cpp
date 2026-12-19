@@ -5,6 +5,9 @@
 
 #include "anim/egui_animation_value.h"
 #include "anim/egui_interpolator_decelerate.h"
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+#include "anim/egui_spring_binding.h"
+#endif
 #include "app_egui_config.h"
 #include "gui/egui_port.h"
 #include "gui/ui_popups.h"
@@ -29,8 +32,12 @@ struct PageTransition {
     GuiPageDescriptor *outgoing = nullptr;
     GuiPageDescriptor *incoming = nullptr;
     int8_t direction = 1;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_driver = {};
+#else
     egui_animation_value_t animation = {};
     egui_interpolator_decelerate_t interpolator = {};
+#endif
 };
 
 PageTransition transition;
@@ -68,7 +75,7 @@ int8_t page_direction(UiPage from, UiPage to, int8_t fallback) {
     return fallback;
 }
 
-void transition_on_value(egui_animation_t *, int32_t value) {
+void transition_apply_offset(int32_t value) {
     if (!transition.active || (transition.outgoing == nullptr) ||
         (transition.incoming == nullptr)) {
         return;
@@ -84,6 +91,22 @@ void transition_on_value(egui_animation_t *, int32_t value) {
     egui_view_invalidate_full(transition.incoming->view);
     dirty = true;
 }
+
+void transition_on_value(egui_animation_t *, int32_t value) {
+    transition_apply_offset(value);
+}
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void transition_on_spring(egui_spring_driver_t *, egui_float_t value, void *) {
+#if EGUI_CONFIG_PERFORMANCE_USE_FLOAT
+    const int32_t offset = static_cast<int32_t>(value >= 0.0F ? value + 0.5F : value - 0.5F);
+#else
+    const int32_t offset = static_cast<int32_t>(
+            (value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC);
+#endif
+    transition_apply_offset(offset);
+}
+#endif
 
 void queue_navigation(UiPage page, bool record_history, int8_t direction) {
     pending_navigation = true;
@@ -194,6 +217,19 @@ bool switch_page(GuiPageDescriptor *target, bool record_history, int8_t directio
     transition.outgoing = previous_page;
     transition.incoming = current_page;
     transition.direction = direction >= 0 ? 1 : -1;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    {
+        egui_spring_spec_t spec;
+        (void)egui_spring_spec_preset(EGUI_SPRING_PRESET_PAGE, &spec);
+        egui_spring_driver_init(&transition.spring_driver, &spec,
+                                EGUI_FLOAT_VALUE(0.0F), EGUI_FLOAT_VALUE(1.0F));
+        egui_animation_target_view_set(&transition.spring_driver.base, current_page->view);
+        egui_spring_driver_set_apply_cb(&transition.spring_driver, transition_on_spring, nullptr);
+        egui_spring_driver_retarget(
+                &transition.spring_driver,
+                static_cast<egui_float_t>(EGUI_FLOAT_VALUE_INT(EGUI_CONFIG_SCREEN_WIDTH)));
+    }
+#else
     egui_animation_value_init(EGUI_ANIM_OF(&transition.animation));
     egui_animation_value_set_range(&transition.animation, 0, EGUI_CONFIG_SCREEN_WIDTH);
     egui_animation_value_set_on_value(&transition.animation, transition_on_value);
@@ -205,6 +241,7 @@ bool switch_page(GuiPageDescriptor *target, bool record_history, int8_t directio
     egui_animation_interpolator_set(EGUI_ANIM_OF(&transition.animation),
                                     EGUI_INTERP_OF(&transition.interpolator));
     egui_animation_start(EGUI_ANIM_OF(&transition.animation));
+#endif
     egui_view_invalidate_full(previous_page->view);
     egui_view_invalidate_full(current_page->view);
     egui_core_force_refresh(egui_port_core());
@@ -335,8 +372,9 @@ void gui_page_handle_key(const KeyEvent &event) {
         return;
     }
 #if MONO1_SELFTEST_ENABLE
-    /* Keep the test case stable: ignore all key input during bring-up. */
-    (void)event;
+    if (current_page->key_consume != nullptr && current_page->key_consume(event)) {
+        dirty = true;
+    }
     return;
 #endif
 
@@ -431,7 +469,11 @@ void gui_page_service() {
 #endif
 
     if (transition.active &&
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        !egui_spring_driver_is_running(&transition.spring_driver)) {
+#else
         !egui_animation_is_running(EGUI_ANIM_OF(&transition.animation))) {
+#endif
         GuiPageDescriptor *outgoing = transition.outgoing;
         GuiPageDescriptor *incoming = transition.incoming;
         transition.active = false;
@@ -471,7 +513,9 @@ void gui_page_render(bool force) {
     if ((current_page == nullptr) || (!dirty && !force)) {
         return;
     }
-    egui_view_invalidate_full(current_page->view);
+    if (force || !current_page->manages_dirty_regions) {
+        egui_view_invalidate_full(current_page->view);
+    }
     dirty = false;
 }
 

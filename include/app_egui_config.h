@@ -5,8 +5,8 @@
 #define EGUI_CONFIG_SCREEN_HEIGHT 168
 #if EGUI_CONFIG_COLOR_DEPTH == 1
 /*
- * Temporary hardware bring-up mode: boot directly into a native MONO1
- * graphics/bitmap test page and start only HardwareInit + Gui tasks.
+ * Temporary MONO1 test mode: boot into the Spring test menu with the three
+ * board keys enabled; player/network/background tasks stay disabled.
  * Set to 0 once heiti_1_*.bin has been uploaded with uploadfs.
  */
 #ifndef MONO1_SELFTEST_ENABLE
@@ -14,6 +14,7 @@
 #endif
 #define EGUI_CONFIG_MONO1_BACKGROUND 1
 #define EGUI_CONFIG_MONO1_DITHER 1
+#define EGUI_CONFIG_FONT_DEFAULT &egui_res_font_montserrat_16_4
 #define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 0
 #define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_4 0
 #define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_8 0
@@ -39,15 +40,14 @@
 #define EGUI_CONFIG_PFB_WIDTH EGUI_CONFIG_SCREEN_WIDTH
 #if MONO1_SELFTEST_ENABLE
 /*
- * The animation self-test redraws the whole scene every frame.  A full-frame
- * PFB renders that scene once instead of replaying every primitive for each
- * 8-line tile; it also keeps one frame comfortably inside the 19.6 ms budget.
+ * The render stress page draws full-screen scenes. A full-frame PFB renders
+ * each scene once instead of replaying every primitive for each 8-line tile.
  */
 #define EGUI_CONFIG_PFB_HEIGHT EGUI_CONFIG_SCREEN_HEIGHT
 #else
 #define EGUI_CONFIG_PFB_HEIGHT 8
 #endif
-#define EGUI_CONFIG_PFB_BUFFER_COUNT 1
+#define EGUI_CONFIG_PFB_BUFFER_COUNT 2
 
 #if MONO1_SELFTEST_ENABLE
 #define EGUI_CONFIG_MAX_FPS 51
@@ -88,5 +88,10 @@
 #define EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW MONO1_SELFTEST_ENABLE
 #define EGUI_CONFIG_DEBUG_MONITOR_REFR_PERIOD 250U
 #define EGUI_CONFIG_DEBUG_MEM_MONITOR_SHOW 0
+
+#define EGUI_CONFIG_FUNCTION_SPRING 1
+#define EGUI_CONFIG_FUNCTION_SPRING_UI 1
+#define EGUI_CONFIG_SPRING_SUBSTEP_HZ 240
+#define EGUI_CONFIG_SPRING_MAX_DT_MS 50
 
 #endif

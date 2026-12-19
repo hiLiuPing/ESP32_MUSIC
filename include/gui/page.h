@@ -15,6 +15,7 @@ enum class UiPage : uint8_t {
     Poetry,
     FileBrowser,
     MonoSelfTest,
+    SpringTest,
 };
 
 struct GuiPageDescriptor {
@@ -30,4 +31,5 @@ struct GuiPageDescriptor {
     bool nav_enabled;
     bool initialized;
     void (*navigation_changed)(bool active);
+    bool manages_dirty_regions;
 };

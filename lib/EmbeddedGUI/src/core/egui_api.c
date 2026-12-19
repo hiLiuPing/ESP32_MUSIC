@@ -384,6 +384,17 @@ uint32_t egui_api_timer_get_current_core(egui_core_t *core)
     return 0;
 }
 
+uint32_t egui_api_timer_get_current_us_core(egui_core_t *core)
+{
+    egui_platform_t *plat = egui_platform_get();
+    EGUI_UNUSED(core);
+    if (plat != NULL && plat->ops != NULL && plat->ops->get_tick_us != NULL)
+    {
+        return plat->ops->get_tick_us();
+    }
+    return egui_api_timer_get_current_core(core) * 1000U;
+}
+
 /** Read the current global platform tick counter without an explicit core context. */
 uint32_t egui_api_timer_get_current(void)
 {

@@ -184,6 +184,38 @@ void egui_view_card_on_draw(egui_view_t *self)
     }
 }
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_card_spring_complete(void *owner, void *user_data)
+{
+    egui_view_t *self = (egui_view_t *)user_data;
+    EGUI_LOCAL_INIT(egui_view_card_t);
+    EGUI_UNUSED(owner);
+    if (self == NULL || !local->spring_entrance_enabled)
+    {
+        return;
+    }
+    if (egui_spring_driver_get_target(&local->spring_alpha.alpha) == EGUI_FLOAT_VALUE(0.0F))
+    {
+        local->spring_showing = 0U;
+        egui_view_set_visible(self, 0);
+    }
+    else
+    {
+        local->spring_showing = 1U;
+    }
+}
+
+static void egui_view_card_on_detach_spring(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_card_t);
+    if (local->spring_entrance_enabled)
+    {
+        egui_spring_group_stop(&local->spring_group, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_view_group_on_detach_from_window(self);
+}
+#endif
+
 const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_card_t) = {
         .dispatch_touch_event = egui_view_group_dispatch_touch_event,
         .on_touch_event = egui_view_group_on_touch_event,
@@ -194,7 +226,11 @@ const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_card_t) = {
         .draw = egui_view_group_draw,
         .on_attach_to_window = egui_view_group_on_attach_to_window,
         .on_draw = egui_view_card_on_draw,
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .on_detach_from_window = egui_view_card_on_detach_spring,
+#else
         .on_detach_from_window = egui_view_group_on_detach_from_window,
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
         .dispatch_key_event = egui_view_group_dispatch_key_event,
         .on_key_event = egui_view_on_key_event,
@@ -219,6 +255,10 @@ void egui_view_card_init(egui_view_t *self, egui_core_t *core)
     local->bg_color = EGUI_THEME_SURFACE;
     local->bg_alpha = EGUI_ALPHA_100;
     local->bg_color_custom = 0;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    local->spring_entrance_enabled = 0U;
+    local->spring_showing = 1U;
+#endif
 
 #if EGUI_CONFIG_FUNCTION_WIDGET_ENHANCED_DRAW
     {
@@ -248,6 +288,74 @@ void egui_view_card_init(egui_view_t *self, egui_core_t *core)
 
     egui_view_set_view_name(self, "egui_view_card");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+void egui_view_card_set_spring_entrance(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_card_t);
+    if (self == NULL)
+    {
+        return;
+    }
+    if (spec == NULL)
+    {
+        if (local->spring_entrance_enabled)
+        {
+            egui_spring_group_stop(&local->spring_group, EGUI_SPRING_STOP_SNAP);
+        }
+        local->spring_entrance_enabled = 0U;
+        egui_view_set_visible(self, 1);
+        return;
+    }
+    if (local->spring_entrance_enabled)
+    {
+        egui_spring_group_stop(&local->spring_group, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_spring_scale_init(&local->spring_scale, self, spec, EGUI_ANIMATION_RESIZE_MODE_CENTER);
+    egui_spring_alpha_init(&local->spring_alpha, self, spec);
+    egui_spring_group_init(&local->spring_group);
+    (void)egui_spring_group_add(&local->spring_group, &local->spring_scale.scale);
+    (void)egui_spring_group_add(&local->spring_group, &local->spring_alpha.alpha);
+    egui_animation_target_view_set(&local->spring_group.base, self);
+    egui_spring_group_set_complete_cb(&local->spring_group, egui_view_card_spring_complete, self);
+    local->spring_entrance_enabled = 1U;
+    local->spring_showing = 0U;
+    egui_spring_scale_snap(&local->spring_scale, EGUI_FLOAT_VALUE(0.92F));
+    egui_spring_alpha_snap(&local->spring_alpha, EGUI_ALPHA_0);
+    egui_view_set_visible(self, 0);
+}
+
+void egui_view_card_spring_show(egui_view_t *self, uint8_t show)
+{
+    EGUI_LOCAL_INIT(egui_view_card_t);
+    show = show ? 1U : 0U;
+    if (self == NULL || !local->spring_entrance_enabled)
+    {
+        if (self != NULL)
+        {
+            egui_view_set_visible(self, show);
+        }
+        return;
+    }
+    if (show == local->spring_showing && egui_spring_group_is_running(&local->spring_group))
+    {
+        return;
+    }
+    local->spring_showing = show;
+    if (show)
+    {
+        egui_view_set_visible(self, 1);
+        egui_spring_scale_set_target(&local->spring_scale, EGUI_FLOAT_VALUE(1.0F));
+        egui_spring_alpha_set_target(&local->spring_alpha, EGUI_ALPHA_100);
+    }
+    else
+    {
+        egui_spring_scale_set_target(&local->spring_scale, EGUI_FLOAT_VALUE(0.92F));
+        egui_spring_alpha_set_target(&local->spring_alpha, EGUI_ALPHA_0);
+    }
+    egui_spring_group_start(&local->spring_group);
+}
+#endif
 
 /**
  * @brief Apply card geometry fields from one parameter block.

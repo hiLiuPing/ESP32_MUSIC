@@ -12,6 +12,9 @@
 #include "font/egui_font_std.h"
 #include "image/egui_image_std.h"
 #include "image/egui_image_svg.h"
+#if EGUI_CONFIG_FUNCTION_SPRING
+#include "anim/egui_spring.h"
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_MASK
 #include "mask/egui_mask_circle.h"
 #endif
@@ -246,6 +249,10 @@ void egui_core_draw_view_group(egui_core_t *core, egui_region_t *p_region_dirty,
 
             EGUI_REGION_DEFINE(region, x_pos, y_pos, tmp_pfb_width, tmp_pfb_height);
 
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+            core->debug.debug_perf_stats.frame_tile_count++;
+#endif
+
 #if EGUI_CONFIG_DEBUG_DIRTY_REGION_STATS
             egui_core_dirty_region_stats_count_tile(core, &region);
 #endif
@@ -403,7 +410,7 @@ __EGUI_MSVC_ALTERNATE_NAME(egui_port_should_defer_refresh, egui_port_should_defe
 void egui_polling_refresh_display(egui_core_t *core)
 {
 #if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
-    uint32_t render_start_time = egui_api_timer_get_current_core(core);
+    uint32_t render_start_time = egui_api_timer_get_current_us_core(core);
     uint32_t render_end_time;
     uint32_t flush_end_time;
 #endif
@@ -451,7 +458,7 @@ void egui_polling_refresh_display(egui_core_t *core)
 #endif
 
 #if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
-    render_end_time = egui_api_timer_get_current_core(core);
+    render_end_time = egui_api_timer_get_current_us_core(core);
 #endif
 
     // Drain outstanding flushes so the next frame does not outrun the PFB manager queue.
@@ -471,8 +478,12 @@ void egui_polling_refresh_display(egui_core_t *core)
     egui_font_std_release_frame_cache(core);
 
 #if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
-    flush_end_time = egui_api_timer_get_current_core(core);
-    egui_debug_perf_record_work_time(core, render_end_time - render_start_time, flush_end_time - render_end_time, flush_end_time);
+    flush_end_time = egui_api_timer_get_current_us_core(core);
+    core->debug.debug_perf_stats.render_us = render_end_time - render_start_time;
+    core->debug.debug_perf_stats.flush_wait_us = flush_end_time - render_end_time;
+    egui_debug_perf_record_work_time(core, (render_end_time - render_start_time) / 1000U,
+                                     (flush_end_time - render_end_time) / 1000U,
+                                     flush_end_time / 1000U);
 #endif
 }
 
@@ -499,6 +510,20 @@ int egui_check_need_refresh(egui_core_t *core)
  */
 void egui_core_refresh_screen(egui_core_t *core)
 {
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+    uint32_t stage_start_us;
+    uint32_t animation_us;
+    uint32_t layout_us;
+    uint32_t render_us;
+    uint32_t flush_wait_us;
+    uint32_t dirty_pixels = 0U;
+    uint32_t dirty_regions = 0U;
+#if EGUI_CONFIG_FUNCTION_SPRING
+    uint32_t spring_channels = 0U;
+    uint32_t spring_substeps = 0U;
+    egui_spring_stats_begin_frame();
+#endif
+#endif
 #if EGUI_DEBUG_MONITOR_SHOW
     egui_debug_update_monitors(core, egui_api_timer_get_current_core(core));
 #endif
@@ -509,8 +534,30 @@ void egui_core_refresh_screen(egui_core_t *core)
         return;
     }
 
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+    stage_start_us = egui_api_timer_get_current_us_core(core);
+#endif
     egui_core_animation_polling_work(core);
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+#if EGUI_CONFIG_FUNCTION_SPRING
+    egui_spring_stats_get(&spring_channels, &spring_substeps);
+    core->debug.debug_perf_stats.frame_spring_channels = spring_channels;
+    core->debug.debug_perf_stats.frame_spring_substeps = spring_substeps;
+#endif
+    animation_us = egui_api_timer_get_current_us_core(core) - stage_start_us;
+    stage_start_us = egui_api_timer_get_current_us_core(core);
+#endif
     egui_core_draw_view_group_pre_work(core);
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+    layout_us = egui_api_timer_get_current_us_core(core) - stage_start_us;
+    for (int dirty_index = 0; dirty_index < EGUI_CONFIG_DIRTY_AREA_COUNT; ++dirty_index)
+    {
+        egui_region_t *dirty = &core->scene.region_dirty_arr[dirty_index];
+        if (egui_region_is_empty(dirty)) break;
+        dirty_regions++;
+        dirty_pixels += (uint32_t)dirty->size.width * (uint32_t)dirty->size.height;
+    }
+#endif
 
     if (egui_check_need_refresh(core))
     {
@@ -540,8 +587,25 @@ void egui_core_refresh_screen(egui_core_t *core)
         }
 
         egui_port_notify_frame_render_start();
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+        stage_start_us = egui_api_timer_get_current_us_core(core);
+#endif
         egui_polling_refresh_display(core);
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+        render_us = core->debug.debug_perf_stats.render_us;
+        flush_wait_us = core->debug.debug_perf_stats.flush_wait_us;
+        (void)render_us;
+        (void)flush_wait_us;
+        stage_start_us = egui_api_timer_get_current_us_core(core);
+#endif
         egui_api_refresh_display(core);
+#if EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW
+        flush_wait_us += egui_api_timer_get_current_us_core(core) - stage_start_us;
+        egui_debug_perf_record_frame(core, animation_us, layout_us,
+                                     core->debug.debug_perf_stats.render_us,
+                                     flush_wait_us, dirty_pixels, dirty_regions,
+                                     core->debug.debug_perf_stats.frame_tile_count);
+#endif
         egui_port_notify_frame_render_complete();
 
 #if EGUI_CONFIG_DEBUG_PFB_REFRESH || EGUI_CONFIG_DEBUG_DIRTY_REGION_REFRESH

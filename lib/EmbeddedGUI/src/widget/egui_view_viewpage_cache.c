@@ -6,6 +6,69 @@
 #include "core/egui_input.h"
 #include "core/egui_api.h"
 
+int egui_view_viewpage_cache_cal_current_page(egui_view_t *self);
+void egui_view_viewpage_cache_on_paged_changed(egui_view_t *self, int index);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_viewpage_cache_on_detach_spring(egui_view_t *self);
+#endif
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static int egui_view_viewpage_cache_spring_round(egui_float_t value)
+{
+#if EGUI_CONFIG_PERFORMANCE_USE_FLOAT
+    return (int)(value >= 0.0F ? value + 0.5F : value - 0.5F);
+#else
+    return value >= 0 ? (int)((value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC)
+                      : -(int)((-value + (1L << (EGUI_FLOAT_FRAC - 1))) >> EGUI_FLOAT_FRAC);
+#endif
+}
+
+static void egui_view_viewpage_cache_spring_apply(egui_spring_driver_t *driver, egui_float_t value, void *user_data)
+{
+    egui_view_t *self = (egui_view_t *)user_data;
+    EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
+    egui_view_t *container = (egui_view_t *)&local->container;
+    const egui_dim_t target_x = (egui_dim_t)egui_view_viewpage_cache_spring_round(value);
+    const int diff_x = (int)target_x - (int)container->region.location.x;
+    EGUI_UNUSED(driver);
+    if (diff_x == 0)
+    {
+        return;
+    }
+    local->spring_paging_applying = 1U;
+    egui_view_viewpage_cache_start_container_scroll(self, diff_x);
+    local->spring_paging_applying = 0U;
+}
+
+static void egui_view_viewpage_cache_spring_complete(egui_spring_driver_t *driver, void *user_data)
+{
+    egui_view_t *self = (egui_view_t *)user_data;
+    EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
+    const int page = local->spring_target_valid ? local->spring_target_page
+                                                : egui_view_viewpage_cache_cal_current_page(self);
+    EGUI_UNUSED(driver);
+    local->spring_target_valid = 0U;
+    if (page >= 0 && page < local->total_page_cnt)
+    {
+        egui_view_viewpage_cache_on_paged_changed(self, page);
+    }
+}
+
+static void egui_view_viewpage_cache_spring_sync_drag(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
+    if (local->spring_paging_enabled && !local->spring_paging_applying && local->is_begin_dragged)
+    {
+        egui_spring_driver_stop(&local->spring_x, EGUI_SPRING_STOP_FREEZE);
+        egui_spring_driver_snap(
+                &local->spring_x,
+                (egui_float_t)EGUI_FLOAT_VALUE_INT(((egui_view_t *)&local->container)->region.location.x));
+    }
+}
+#else
+#define egui_view_viewpage_cache_spring_sync_drag(_self) ((void)0)
+#endif
+
 void egui_view_viewpage_cache_add_child(egui_view_t *self, egui_view_t *child)
 {
     EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
@@ -246,6 +309,7 @@ void egui_view_viewpage_cache_start_container_scroll(egui_view_t *self, int diff
             diff_x = EGUI_MAX(diff_x, -right_limit);
             // EGUI_LOG_DBG("egui_view_viewpage_cache_start_container_scroll up limit: %d\n", diff_x);
             egui_view_scroll_by(container, diff_x, 0);
+            egui_view_viewpage_cache_spring_sync_drag(self);
             return;
         }
         else
@@ -263,6 +327,7 @@ void egui_view_viewpage_cache_start_container_scroll(egui_view_t *self, int diff
             diff_x = EGUI_MIN(diff_x, -real_left);
             // EGUI_LOG_DBG("egui_view_viewpage_cache_start_container_scroll down limit: %d\n", diff_x);
             egui_view_scroll_by(container, diff_x, 0);
+            egui_view_viewpage_cache_spring_sync_drag(self);
             return;
         }
         else
@@ -284,6 +349,29 @@ void egui_view_viewpage_cache_fling(egui_view_t *self, egui_float_t velocity_x)
     EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
     // get container view.
     egui_view_t *container = (egui_view_t *)&local->container;
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_paging_enabled)
+    {
+        const int current = egui_view_viewpage_cache_cal_current_page(self);
+        const int page = current < 0 ? local->current_page_index : current;
+        if (velocity_x > EGUI_FLOAT_VALUE(0.05F) && page > 0)
+        {
+            egui_view_viewpage_cache_scroll_to_page(self, page - 1);
+        }
+        else if (velocity_x < EGUI_FLOAT_VALUE(-0.05F) && page + 1 < local->total_page_cnt)
+        {
+            egui_view_viewpage_cache_scroll_to_page(self, page + 1);
+        }
+        else
+        {
+            egui_view_viewpage_cache_slow_scroll_to_page(self);
+        }
+        egui_spring_driver_impulse(&local->spring_x,
+                                   EGUI_FLOAT_MULT(velocity_x, EGUI_FLOAT_VALUE(1000.0F)));
+        return;
+    }
+#endif
 
     // EGUI_LOG_DBG("egui_view_viewpage_cache_fling velocity_x: %d\n", velocity_x);
 
@@ -357,6 +445,17 @@ void egui_view_viewpage_cache_scroll_to_page(egui_view_t *self, int page_index)
     // EGUI_LOG_DBG("egui_view_viewpage_cache_scroll_to_page target_x: %d, location: %d, diff_x: %d\n", target_x, EGUI_ABS(container->region.location.x),
     // EGUI_ABS(diff_x));
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_paging_enabled)
+    {
+        (void)diff_x;
+        local->spring_target_page = (uint8_t)page_index;
+        local->spring_target_valid = 1U;
+        egui_spring_driver_retarget(&local->spring_x,
+                                    (egui_float_t)EGUI_FLOAT_VALUE_INT(target_x));
+        return;
+    }
+#endif
     // egui_view_viewpage_cache_start_container_scroll(self, diff_x);
     egui_scroller_start_scroll(&local->scroller, egui_view_get_core(self), diff_x, EGUI_ABS(diff_x) * 3 / 2);
 }
@@ -389,6 +488,16 @@ void egui_view_viewpage_cache_set_current_page(egui_view_t *self, int page_index
 
     egui_dim_t target_x = -page_index * self->region.size.width;
 
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_paging_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_x, EGUI_SPRING_STOP_FREEZE);
+        local->spring_target_valid = 0U;
+        egui_spring_driver_snap(&local->spring_x,
+                                (egui_float_t)EGUI_FLOAT_VALUE_INT(target_x));
+    }
+#endif
+
     container->region.location.x = target_x;
 
     egui_view_viewpage_cache_on_paged_changed(self, page_index);
@@ -416,6 +525,23 @@ void egui_view_viewpage_cache_compute_scroll(egui_view_t *self)
 
     // call super compute_scroll.
     egui_view_group_compute_scroll(self);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    if (local->spring_paging_enabled)
+    {
+        if (egui_spring_driver_is_rest(&local->spring_x))
+        {
+            const int page_index = local->spring_target_valid ? local->spring_target_page
+                                                              : egui_view_viewpage_cache_cal_current_page(self);
+            local->spring_target_valid = 0U;
+            if (page_index >= 0 && page_index < local->total_page_cnt)
+            {
+                egui_view_viewpage_cache_on_paged_changed(self, page_index);
+            }
+        }
+        return;
+    }
+#endif
 
     // compute container scroll.
     int offset = egui_scroller_compute_scroll_offset(&local->scroller, egui_view_get_core(self));
@@ -552,6 +678,21 @@ int egui_view_viewpage_cache_on_touch_event(egui_view_t *self, egui_motion_event
         {
             // egui_scroller_start_scroll(&local->scroller, 100, 1000);
             egui_float_t velocity_x = egui_view_get_velocity_x(self);
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+            if (local->spring_paging_enabled)
+            {
+                if (event->type == EGUI_MOTION_EVENT_ACTION_UP)
+                {
+                    egui_view_viewpage_cache_fling(self, velocity_x);
+                }
+                else
+                {
+                    egui_view_viewpage_cache_slow_scroll_to_page(self);
+                }
+                local->is_begin_dragged = 0U;
+                break;
+            }
+#endif
             // EGUI_LOG_DBG("egui_view_viewpage_cache_on_touch_event velocity_x: %d\n", velocity_x);
             int total_page_cnt = local->total_page_cnt;
             if (velocity_x > (EGUI_FLOAT_VALUE(0.05f)) && local->current_page_index > 0)
@@ -593,7 +734,11 @@ const egui_view_api_t EGUI_VIEW_API_TABLE_NAME(egui_view_viewpage_cache_t) = {
         .draw = egui_view_group_draw,
         .on_attach_to_window = egui_view_group_on_attach_to_window,
         .on_draw = egui_view_on_draw,
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+        .on_detach_from_window = egui_view_viewpage_cache_on_detach_spring,
+#else
         .on_detach_from_window = egui_view_group_on_detach_from_window,
+#endif
 #if EGUI_CONFIG_FUNCTION_SUPPORT_KEY
         .dispatch_key_event = egui_view_group_dispatch_key_event,
         .on_key_event = egui_view_on_key_event,
@@ -620,6 +765,13 @@ void egui_view_viewpage_cache_init(egui_view_t *self, egui_core_t *core)
     local->listener = NULL;
     local->load_listener = NULL;
     local->free_listener = NULL;
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_init(&local->spring_x, NULL, EGUI_FLOAT_VALUE(0.0F), EGUI_FLOAT_VALUE(1.0F));
+    local->spring_paging_enabled = 0U;
+    local->spring_paging_applying = 0U;
+    local->spring_target_valid = 0U;
+    local->spring_target_page = 0U;
+#endif
 
     egui_view_linearlayout_init((egui_view_t *)&local->container, core);
     egui_view_set_position((egui_view_t *)&local->container, 0, 0);
@@ -633,6 +785,46 @@ void egui_view_viewpage_cache_init(egui_view_t *self, egui_core_t *core)
 
     egui_view_set_view_name(self, "egui_view_viewpage_cache");
 }
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+static void egui_view_viewpage_cache_on_detach_spring(egui_view_t *self)
+{
+    EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
+    if (local->spring_paging_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_x, EGUI_SPRING_STOP_FREEZE);
+        local->spring_target_valid = 0U;
+    }
+    egui_view_group_on_detach_from_window(self);
+}
+
+void egui_view_viewpage_cache_set_spring_paging(egui_view_t *self, const egui_spring_spec_t *spec)
+{
+    EGUI_LOCAL_INIT(egui_view_viewpage_cache_t);
+    if (spec == NULL)
+    {
+        if (local->spring_paging_enabled)
+        {
+            egui_spring_driver_stop(&local->spring_x, EGUI_SPRING_STOP_FREEZE);
+        }
+        local->spring_paging_enabled = 0U;
+        local->spring_target_valid = 0U;
+        return;
+    }
+    if (local->spring_paging_enabled)
+    {
+        egui_spring_driver_stop(&local->spring_x, EGUI_SPRING_STOP_FREEZE);
+    }
+    egui_spring_driver_init(&local->spring_x, spec,
+                            (egui_float_t)EGUI_FLOAT_VALUE_INT(((egui_view_t *)&local->container)->region.location.x),
+                            EGUI_FLOAT_VALUE(1.0F));
+    egui_animation_target_view_set(&local->spring_x.base, self);
+    egui_spring_driver_set_apply_cb(&local->spring_x, egui_view_viewpage_cache_spring_apply, self);
+    egui_spring_driver_set_complete_cb(&local->spring_x, egui_view_viewpage_cache_spring_complete, self);
+    local->spring_paging_enabled = 1U;
+    local->spring_target_valid = 0U;
+}
+#endif
 
 void egui_view_viewpage_cache_apply_params(egui_view_t *self, const egui_view_viewpage_cache_params_t *params)
 {

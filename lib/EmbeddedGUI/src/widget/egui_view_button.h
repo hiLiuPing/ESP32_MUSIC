@@ -3,6 +3,7 @@
 
 #include "egui_view_label.h"
 #include "font/egui_font.h"
+#include "anim/egui_spring_binding.h"
 
 /**
  * @brief Clickable text button built on top of the label widget.
@@ -30,6 +31,13 @@ struct egui_view_button
     const egui_font_t *icon_font;
     /* Horizontal spacing between the icon string and main text. */
     egui_dim_t icon_text_gap;
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_scale_t spring_press;
+    egui_float_t spring_press_scale;
+    uint8_t spring_press_enabled;
+    uint8_t spring_press_applied;
+#endif
 };
 
 // ============== Button Params (reuse Label) ==============
@@ -64,6 +72,15 @@ const egui_font_t *egui_view_button_get_icon_font(egui_view_t *self);
 void egui_view_button_set_icon_text_gap(egui_view_t *self, egui_dim_t gap);
 /** Return the horizontal gap between icon and label text. */
 egui_dim_t egui_view_button_get_icon_text_gap(egui_view_t *self);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Enable elastic press/release scaling for this button. Passing NULL disables it. */
+void egui_view_button_set_spring_press(egui_view_t *self, const egui_spring_spec_t *spec);
+/** Set the press-spring rest scale. The default is 0.94. */
+void egui_view_button_set_spring_press_target(egui_view_t *self, egui_float_t pressed_scale);
+/** Drive the same press/release spring for programmatic or external press feedback. */
+void egui_view_button_set_spring_pressed(egui_view_t *self, uint8_t pressed);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

@@ -3,6 +3,7 @@
 
 #include "egui_view.h"
 #include "font/egui_font.h"
+#include "anim/egui_spring_binding.h"
 
 /* Set up for C function definitions, even when using C++ */
 #ifdef __cplusplus
@@ -32,6 +33,11 @@ struct egui_view_number_picker
     const egui_font_t *icon_font;                            /* Optional icon font override, auto-picked when NULL. */
     char text_buf[8];                                        /* Small formatting buffer for the current value string. */
     int8_t pressed_zone;                                     /* 0=none, 1=top zone pressed, -1=bottom zone pressed. */
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_value;
+    int16_t spring_display_value;
+    uint8_t spring_value_enabled;
+#endif
 };
 
 // ============== NumberPicker Params ==============
@@ -91,6 +97,11 @@ const egui_font_t *egui_view_number_picker_get_icon_font(egui_view_t *self);
 void egui_view_number_picker_on_draw(egui_view_t *self);
 /** Initialize the three-zone number-picker widget. */
 void egui_view_number_picker_init(egui_view_t *self, egui_core_t *core);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Animate the displayed integer toward logical value changes. Passing NULL disables it. */
+void egui_view_number_picker_set_spring_value(egui_view_t *self, const egui_spring_spec_t *spec);
+#endif
 
 /* Ends C function definitions when using C++ */
 #ifdef __cplusplus

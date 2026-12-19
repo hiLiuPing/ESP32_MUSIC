@@ -4,6 +4,7 @@
 #include "egui_view_group.h"
 #include "core/egui_scroller.h"
 #include "font/egui_font.h"
+#include "anim/egui_spring_binding.h"
 
 #include "egui_view_linearlayout.h"
 
@@ -35,6 +36,11 @@ struct egui_view_viewpage
 #if EGUI_CONFIG_FUNCTION_SUPPORT_SCROLLBAR
     uint8_t is_scrollbar_enabled;
     uint8_t is_scrollbar_dragging;
+#endif
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+    egui_spring_driver_t spring_x;
+    uint8_t spring_paging_enabled;
+    uint8_t spring_paging_applying;
 #endif
 };
 
@@ -88,6 +94,11 @@ void egui_view_viewpage_set_on_page_changed(egui_view_t *self, egui_view_viewpag
 egui_view_viewpage_on_page_changed_t egui_view_viewpage_get_on_page_changed(egui_view_t *self);
 /** Initialize the horizontal page container widget. */
 void egui_view_viewpage_init(egui_view_t *self, egui_core_t *core);
+
+#if EGUI_CONFIG_FUNCTION_SPRING_UI
+/** Enable spring page settling and gesture velocity inheritance. Passing NULL restores scroller behavior. */
+void egui_view_viewpage_set_spring_paging(egui_view_t *self, const egui_spring_spec_t *spec);
+#endif
 
 /** Enable or disable the built-in horizontal scrollbar overlay drawn along the bottom edge. */
 void egui_view_viewpage_set_scrollbar_enabled(egui_view_t *self, uint8_t enabled);
