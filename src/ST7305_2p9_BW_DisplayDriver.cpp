@@ -229,7 +229,10 @@ void ST7305_2p9_BW_DisplayDriver::displayPartial(int16_t x, int16_t y, int16_t w
      * window to complete 12 pixel groups preserves edge bits because the
      * source is the complete shadow framebuffer. */
     const uint16_t group_x0 = static_cast<uint16_t>(physical_x0 / 12U);
-    const uint16_t group_x1 = static_cast<uint16_t>(physical_x1 / 12U);
+    /* physical_x1 is exclusive.  Convert the last covered pixel, otherwise
+     * an edge exactly on a 12-pixel boundary spills into the next ST7305
+     * column group (and can wrap past the panel's final column). */
+    const uint16_t group_x1 = static_cast<uint16_t>((physical_x1 - 1U) / 12U);
     const uint16_t row_y0 = static_cast<uint16_t>(physical_y0 >> 1);
     const uint16_t row_y1 = static_cast<uint16_t>(physical_y1 >> 1);
     const uint8_t col_start = static_cast<uint8_t>(0x17U + group_x0);

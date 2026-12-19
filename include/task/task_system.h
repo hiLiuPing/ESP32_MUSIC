@@ -5,7 +5,6 @@
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 
-#include "app/key_types.h"
 #include "app/player_types.h"
 #include "app/system_notify.h"
 #include "task/weather_sync_task.h"
@@ -21,8 +20,6 @@ constexpr EventBits_t HW_EVENT_LIBRARY_READY = BIT3;
 constexpr EventBits_t HW_EVENT_INIT_DONE = BIT4;
 constexpr EventBits_t HW_EVENT_LITTLEFS_READY = BIT5;
 
-extern QueueHandle_t KeyEventQueue;
-extern QueueHandle_t GuiKeyQueue;
 extern QueueHandle_t PlayerCommandQueue;
 extern QueueHandle_t PlayerStatusQueue;
 extern SemaphoreHandle_t GuiWakeSemaphore;

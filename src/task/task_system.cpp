@@ -11,14 +11,9 @@
 #include "app/music_library.h"
 #include "app/player_app.h"
 #include "task/user_AppDataTask.h"
-#include "task/user_KeyManllegeTask.h"
-#include "task/user_KeyTask.h"
 #include "task/file_manager_task.h"
 #include "task/weather_sync_task.h"
-#include "app_egui_config.h"
 
-QueueHandle_t KeyEventQueue = nullptr;
-QueueHandle_t GuiKeyQueue = nullptr;
 QueueHandle_t PlayerCommandQueue = nullptr;
 QueueHandle_t PlayerStatusQueue = nullptr;
 SemaphoreHandle_t GuiWakeSemaphore = nullptr;
@@ -30,7 +25,7 @@ EventGroupHandle_t HardwareEventGroup = nullptr;
 
 void hardware_init_task(void *parameter);
 void player_task(void *parameter);
-void gui_task(void *parameter);
+extern "C" void lumen_task(void *parameter);
 
 namespace {
 std::atomic<bool> player_visualization_active{false};
@@ -56,8 +51,6 @@ void task_system_init() {
                       heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                   static_cast<unsigned long>(
                       heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
-    KeyEventQueue = xQueueCreate(16, sizeof(KeyEvent));
-    GuiKeyQueue = xQueueCreate(16, sizeof(KeyEvent));
     PlayerCommandQueue = xQueueCreate(12, sizeof(PlayerCommand));
     PlayerStatusQueue = xQueueCreate(1, sizeof(PlayerStatus));
     GuiWakeSemaphore = xSemaphoreCreateBinary();
@@ -69,8 +62,6 @@ void task_system_init() {
     system_notify_init();
     system_notify_attach_wake_semaphore(GuiWakeSemaphore);
 
-    require_handle(KeyEventQueue, "KeyEventQueue");
-    require_handle(GuiKeyQueue, "GuiKeyQueue");
     require_handle(PlayerCommandQueue, "PlayerCommandQueue");
     require_handle(PlayerStatusQueue, "PlayerStatusQueue");
     require_handle(GuiWakeSemaphore, "GuiWakeSemaphore");
@@ -87,27 +78,13 @@ void task_system_init() {
 
     require_task(xTaskCreate(hardware_init_task, "HardwareInit", 8192, nullptr, 5, nullptr),
                  "HardwareInit");
-#if MONO1_SELFTEST_ENABLE
-    require_task(xTaskCreate(user_KeyTask, "KeyTask", 3072, nullptr, 3, nullptr),
-                 "KeyTask");
-    require_task(xTaskCreate(user_KeyManllegeTask, "KeyMgrTask", 3072, nullptr, 3, nullptr),
-                 "KeyMgrTask");
-    require_task(xTaskCreatePinnedToCore(gui_task, "Gui", 16384, nullptr, 2, nullptr, 0),
-                 "Gui");
-    Serial.println("[BOOT] MONO1 Spring tests: HardwareInit, KeyTask, KeyMgrTask, Gui enabled");
-#else
-    require_task(xTaskCreate(user_KeyTask, "KeyTask", 3072, nullptr, 3, nullptr),
-                 "KeyTask");
-    require_task(xTaskCreate(user_KeyManllegeTask, "KeyMgrTask", 3072, nullptr, 3, nullptr),
-                 "KeyMgrTask");
     require_task(xTaskCreatePinnedToCore(player_task, "Player", 8192, nullptr, 4, nullptr, 1),
                  "Player");
     require_task(xTaskCreate(user_AppDataTask, "AppData", 3072, nullptr, 2, nullptr),
                  "AppData");
-    // Keep enough stack for the EGUI/file-browser call paths without starving
-    // Wi-Fi, which allocates its control buffers from internal RAM.
-    require_task(xTaskCreatePinnedToCore(gui_task, "Gui", 16384, nullptr, 2, nullptr, 0),
-                 "Gui");
+    // The LUMEN demo uses static page and framebuffer storage.
+    require_task(xTaskCreatePinnedToCore(lumen_task, "Lumen", 16384, nullptr, 2, nullptr, 0),
+                 "Lumen");
     require_task(xTaskCreate(file_manager_task, "FileManager", 12288, nullptr, 1,
                              &FileManagerTaskHandle),
                  "FileManager");
@@ -118,7 +95,6 @@ void task_system_init() {
 #else
     Serial.println("[HomeDemo] weather synchronization disabled");
 #endif
-#endif /* MONO1_SELFTEST_ENABLE */
     Serial.printf("[MEM] after tasks internal_free=%lu internal_largest=%lu\n",
                   static_cast<unsigned long>(
                       heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
