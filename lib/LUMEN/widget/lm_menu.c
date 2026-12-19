@@ -112,7 +112,7 @@ static void activate(lm_menu_t *m, int i)
         if (it->action) it->action(m, i);
         break;
     case LM_MI_SUBMENU:
-        if (it->page) lm_push(ui, it->page, LM_TR_SLIDE);
+        if (it->page) lm_push(ui, it->page, LM_TR_SLIDE_VERTICAL);
         break;
     }
 }

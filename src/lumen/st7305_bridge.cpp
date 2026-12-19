@@ -8,6 +8,10 @@
 #include "app/key_types.h"
 #include "task/task_system.h"
 
+#ifndef LUMEN_FORCE_FULL_REFRESH
+#define LUMEN_FORCE_FULL_REFRESH 1
+#endif
+
 extern "C" void lumen_st7305_init(void) {
     bsp_keys_init();
 }
@@ -37,7 +41,16 @@ extern "C" void lumen_st7305_flush(const uint8_t *framebuffer,
                           static_cast<int16_t>(height), &row_data[0][0], 48);
         changed = true;
     }
-    if (changed) display.display();
+    if (changed) {
+#if LUMEN_FORCE_FULL_REFRESH
+        /* The logical Y axis maps to the controller's reversed column axis.
+         * Until the rotated partial-window address order is proven, force the
+         * transfer window to the full panel so vertical motion cannot leave
+         * stale pixels behind. The shadow buffer is still updated by dirty page. */
+        display.startPartialTransfer(0, 0, 384, 168, nullptr, 0);
+#endif
+        display.display();
+    }
 }
 
 extern "C" void lumen_st7305_set_power(uint8_t on) {

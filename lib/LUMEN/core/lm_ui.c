@@ -132,19 +132,46 @@ static void settings_changed(void *ctx, int id, int32_t old_v, int32_t new_v)
 }
 
 /* ======================================================================= transitions */
-static void drive_init(lm_drive_t *d, lm_tr_kind_t kind, bool forward)
+static void drive_init(lm_drive_t *d, lm_tr_kind_t kind, lm_tr_axis_t axis, bool forward)
 {
     memset(d, 0, sizeof(*d));
     if (kind == LM_TR_ZOOM) {
         d->use_spring = true;
-        /* progress 0..1 spans the screen width: rest within ~0.35 px */
-        lm_spring_init(&d->s, forward ? LM_MOTION_ZOOM : LM_MOTION_CAROUSEL, 0.f, (float)LM_W);
+        /* Progress 0..1 spans the active axis: rest within ~0.35 px. */
+        const float span = axis == LM_TR_AXIS_VERTICAL ? (float)LM_H : (float)LM_W;
+        lm_spring_init(&d->s, forward ? LM_MOTION_ZOOM : LM_MOTION_CAROUSEL, 0.f, span);
         lm_spring_set(&d->s, 1.f);
     } else if (kind == LM_TR_FADE) {
         lm_tween_start(&d->tw, 0, 1, 0.55f, LM_CURVE_INOUT, 0);
     } else {
         lm_tween_start(&d->tw, 0, 1, 0.42f, LM_CURVE_STANDARD, 0);
     }
+}
+
+static int transition_span(const lm_transition_t *t)
+{
+    return t->axis == LM_TR_AXIS_VERTICAL ? LM_H : LM_W;
+}
+
+static void clear_from_y(uint8_t *buf, int y0)
+{
+    if (y0 <= 0) {
+        memset(buf, 0, LM_FB_BYTES);
+        return;
+    }
+    if (y0 >= LM_H) return;
+
+    const int page = y0 >> 3;
+    const int bit = y0 & 7;
+    if (bit != 0) {
+        const uint8_t keep = (uint8_t)((1u << bit) - 1u);
+        uint8_t *row = buf + page * LM_W;
+        for (int x = 0; x < LM_W; x++) row[x] &= keep;
+    } else {
+        memset(buf + page * LM_W, 0, LM_W);
+    }
+    if (page + 1 < LM_PAGES)
+        memset(buf + (page + 1) * LM_W, 0, (LM_PAGES - page - 1) * LM_W);
 }
 
 static float drive_value(const lm_drive_t *d) { return d->use_spring ? d->s.value : lm_tween_value(&d->tw); }
@@ -169,6 +196,8 @@ static void tr_begin(lm_ui_t *ui, lm_tr_kind_t kind, lm_page_t *old_p, lm_page_t
     if (kind == LM_TR_NONE || !old_p) { t->active = false; return; }
     t->active = true;
     t->kind = kind;
+    t->axis = kind == LM_TR_SLIDE_VERTICAL ? LM_TR_AXIS_VERTICAL
+                                            : LM_TR_AXIS_HORIZONTAL;
     t->old_p = old_p;
     t->new_p = new_p;
     t->forward = forward;
@@ -176,24 +205,48 @@ static void tr_begin(lm_ui_t *ui, lm_tr_kind_t kind, lm_page_t *old_p, lm_page_t
     t->rect[0] = LM_W / 2 - 12; t->rect[1] = LM_H / 2 - 12; t->rect[2] = 24; t->rect[3] = 24;
     lm_page_t *anchor = forward ? old_p : new_p;       /* the page owning the icon */
     if (anchor->ops->focus) anchor->ops->focus(anchor, t->rect);
-    drive_init(&t->d, kind, forward);
+    drive_init(&t->d, kind, t->axis, forward);
 }
 
 /* Strategy: each kind composes old (a) and new (b) into the screen. */
 static void compose_slide(lm_transition_t *t, float e, uint8_t *out, uint8_t *a, uint8_t *b)
 {
     uint8_t *under, *over;
-    float ux, ox, uf;
-    if (t->forward) { under = a; over = b; ux = -40.f * e; ox = LM_W * (1 - e); uf = 1 - 0.75f * e; }
-    else            { under = b; over = a; ux = -40.f * (1 - e); ox = LM_W * e; uf = 0.25f + 0.75f * e; }
+    const bool vertical = t->axis == LM_TR_AXIS_VERTICAL;
+    const int span = transition_span(t);
+    float under_offset, over_offset, uf;
+    if (t->forward) {
+        under = a; over = b;
+        under_offset = -40.f * e;
+        over_offset = (float)span * (1 - e);
+        uf = 1 - 0.75f * e;
+    } else {
+        under = b; over = a;
+        under_offset = -40.f * (1 - e);
+        over_offset = (float)span * e;
+        uf = 0.25f + 0.75f * e;
+    }
     memset(out, 0, LM_FB_BYTES);
-    lm_buf_blit(out, under, lm_roundi(ux), 0, uf);
-    int oxi = lm_roundi(ox);
-    for (int p = 0; p < LM_PAGES; p++)                 /* the incoming sheet is opaque */
-        for (int x = lm_maxi(0, oxi); x < LM_W; x++) out[p * LM_W + x] = 0;
-    lm_buf_blit(out, over, oxi, 0, 1.f);
-    if (oxi > 0 && oxi < LM_W)
-        for (int y = oxi & 1; y < LM_H; y += 2) lm_buf_put(out, oxi - 1, y, true);
+    const int under_i = lm_roundi(under_offset);
+    const int over_i = lm_roundi(over_offset);
+    lm_buf_blit(out, under, vertical ? 0 : under_i, vertical ? under_i : 0, uf);
+
+    /* The incoming page is opaque: clear the part it will cover so zero bits
+     * from the incoming framebuffer do not leave pixels from the old page. */
+    if (vertical) {
+        clear_from_y(out, over_i);
+    } else {
+        for (int p = 0; p < LM_PAGES; p++)
+            for (int x = lm_maxi(0, over_i); x < LM_W; x++) out[p * LM_W + x] = 0;
+    }
+    lm_buf_blit(out, over, vertical ? 0 : over_i, vertical ? over_i : 0, 1.f);
+
+    if (vertical) {
+        if (over_i > 0 && over_i < LM_H)
+            for (int x = over_i & 1; x < LM_W; x += 2) lm_buf_put(out, x, over_i - 1, true);
+    } else if (over_i > 0 && over_i < LM_W) {
+        for (int y = over_i & 1; y < LM_H; y += 2) lm_buf_put(out, over_i - 1, y, true);
+    }
 }
 
 static void compose_zoom(lm_transition_t *t, float e, uint8_t *out, uint8_t *a, uint8_t *b)
@@ -235,7 +288,9 @@ static void compose_fade(lm_transition_t *t, float e, uint8_t *out, uint8_t *a, 
 }
 
 typedef void (*compose_fn)(lm_transition_t *, float, uint8_t *, uint8_t *, uint8_t *);
-static const compose_fn COMPOSE[] = { 0, compose_slide, compose_zoom, compose_fade };
+static const compose_fn COMPOSE[] = {
+    0, compose_slide, compose_zoom, compose_fade, compose_slide
+};
 
 /* ======================================================================= navigation */
 static void attach(lm_ui_t *ui, lm_page_t *p) { p->ui = ui; p->age = 0; }

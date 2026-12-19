@@ -7,6 +7,10 @@
 #include "lm_ui.h"
 #include "lumen/st7305_bridge.h"
 
+#ifndef LUMEN_DISPLAY_TEST_ENABLE
+#define LUMEN_DISPLAY_TEST_ENABLE 0
+#endif
+
 static lm_ui_t s_ui;
 
 static uint32_t port_millis(void *ctx)
@@ -76,7 +80,11 @@ void lumen_port_start(void)
 
     lumen_st7305_init();
     lm_ui_init(&s_ui, &port, defaults, S_COUNT);
+#if LUMEN_DISPLAY_TEST_ENABLE
+    lm_ui_start(&s_ui, lumen_display_test_page());
+#else
     lm_ui_start(&s_ui, app_home(true));
+#endif
 }
 
 void lumen_port_tick(void)

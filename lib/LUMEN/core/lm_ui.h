@@ -101,7 +101,18 @@ struct lm_overlay {
 };
 
 /* ======================================================================= transition */
-typedef enum { LM_TR_NONE, LM_TR_SLIDE, LM_TR_ZOOM, LM_TR_FADE } lm_tr_kind_t;
+typedef enum {
+    LM_TR_NONE,
+    LM_TR_SLIDE,           /* horizontal page slide */
+    LM_TR_ZOOM,
+    LM_TR_FADE,
+    LM_TR_SLIDE_VERTICAL,  /* vertical page slide */
+} lm_tr_kind_t;
+
+typedef enum {
+    LM_TR_AXIS_HORIZONTAL,
+    LM_TR_AXIS_VERTICAL,
+} lm_tr_axis_t;
 
 typedef struct {
     bool use_spring;
@@ -112,6 +123,7 @@ typedef struct {
 typedef struct {
     bool active, forward, reversed;
     lm_tr_kind_t kind;
+    lm_tr_axis_t axis;
     lm_page_t *old_p, *new_p;
     float rect[4];
     lm_drive_t d;
