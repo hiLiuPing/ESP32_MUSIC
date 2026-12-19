@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "canvas/egui_canvas.h"
+
+#if EGUI_CONFIG_COLOR_DEPTH != 1
 #include "core/egui_api.h"
 #include "core/egui_core.h"
 #include "canvas/egui_canvas_transform_cache.h"
@@ -1773,6 +1775,8 @@ static int text_transform_prepare_layout_scratch(egui_core_t *core, int glyph_co
     scratch->lines = (text_transform_layout_line_t *)(block + line_offset);
     return 0;
 }
+
+
 
 static void text_transform_release_layout_scratch(egui_core_t *core, text_transform_layout_scratch_t *scratch)
 {
@@ -7129,3 +7133,5 @@ static inline int batch_extract_packed_raw_4_trivial(const uint8_t *buf, int rb,
 
     return 0;
 }
+
+#endif /* !MONO1 */

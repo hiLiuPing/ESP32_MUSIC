@@ -7,7 +7,7 @@ extern "C" {
 
 #include "image/egui_image_std.h"
 
-#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565
+#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_COLOR_DEPTH == 1
 
 extern const egui_image_std_t qoi_scene_bike1;
 extern const egui_image_std_t qoi_scene_bike2;

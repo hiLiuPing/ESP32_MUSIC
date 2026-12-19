@@ -29,6 +29,8 @@ public:
 
     void blitRgb565(int16_t x, int16_t y, int16_t width, int16_t height,
                     const uint16_t *pixels);
+    void blitMono1(int16_t x, int16_t y, int16_t width, int16_t height,
+                   const uint8_t *pixels, uint16_t stride_bytes);
     void setQuantizeMode(ST7305QuantizeMode mode);
     ST7305QuantizeMode getQuantizeMode() const;
 

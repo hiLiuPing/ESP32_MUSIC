@@ -33,7 +33,8 @@ struct egui_circle_info
 struct egui_canvas
 {
     egui_core_t *core;        // owning core instance, optional for standalone canvases
-    egui_color_int_t *pfb;    // pointer to frame buffer
+    egui_color_int_t *pfb;    // legacy colour view; valid only in colour builds
+    egui_pfb_storage_t *storage; // physical PFB storage (bytes in MONO1 builds)
     egui_region_t pfb_region; // location of the region in the frame buffer that can be used for drawing
 
     egui_region_t base_view_work_region; // pfb region intersect with the base view region. For fast drawing. in base view coordinates.
@@ -1109,6 +1110,11 @@ void egui_canvas_draw_image_rotate(egui_canvas_t *self, const egui_image_t *img,
 void egui_canvas_draw_image_rotate_scale(egui_canvas_t *self, const egui_image_t *img, egui_dim_t x, egui_dim_t y, int16_t angle_deg, int16_t scale_q8);
 void egui_canvas_draw_image_rotate_pivot(egui_canvas_t *self, const egui_image_t *img, egui_dim_t x, egui_dim_t y, egui_dim_t pivot_x, egui_dim_t pivot_y,
                                          int16_t angle_deg, int16_t scale_q8);
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+/* Native one-bit stencils paint with the selected logical tone. */
+void egui_canvas_draw_image_rotate_color(egui_canvas_t *self, const egui_image_t *img, egui_dim_t x, egui_dim_t y, int16_t angle_deg,
+                                         egui_color_t color, egui_alpha_t alpha);
+#endif
 
 void egui_canvas_draw_text_transform(egui_canvas_t *self, const egui_font_t *font, const void *string, egui_dim_t x, egui_dim_t y, int16_t angle_deg,
                                      int16_t scale_q8, egui_color_t color, egui_alpha_t alpha);
@@ -1127,7 +1133,7 @@ void egui_canvas_transform_release_frame_cache(egui_canvas_t *self);
 void egui_canvas_calc_work_region(egui_canvas_t *self, egui_region_t *base_region);
 void egui_canvas_register_spec_circle_info(egui_canvas_t *self, uint16_t res_circle_info_count_spec, const egui_circle_info_t *res_circle_info_spec_arr);
 egui_core_t *egui_canvas_get_core(const egui_canvas_t *self);
-void egui_canvas_init(egui_canvas_t *self, egui_core_t *core, egui_color_int_t *pfb, egui_region_t *region);
+void egui_canvas_init(egui_canvas_t *self, egui_core_t *core, egui_pfb_storage_t *pfb, egui_region_t *region);
 
 int egui_canvas_get_circle_left_top(egui_dim_t center_x, egui_dim_t center_y, egui_dim_t radius, egui_dim_t x, egui_dim_t y, egui_alpha_t *alpha);
 int egui_canvas_get_circle_left_bottom(egui_dim_t center_x, egui_dim_t center_y, egui_dim_t radius, egui_dim_t x, egui_dim_t y, egui_alpha_t *alpha);

@@ -160,7 +160,7 @@ extern "C" {
 
  */
 #ifndef EGUI_CONFIG_FUNCTION_FONT_FORMAT_1
-#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_1 0
+#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_1 (EGUI_CONFIG_COLOR_DEPTH == 1)
 #endif
 
 /**
@@ -170,7 +170,7 @@ extern "C" {
 
  */
 #ifndef EGUI_CONFIG_FUNCTION_FONT_FORMAT_2
-#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_2 0
+#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_2 (EGUI_CONFIG_COLOR_DEPTH == 1 ? 0 : 0)
 #endif
 
 /**
@@ -179,7 +179,7 @@ extern "C" {
  * Default: 1 (on). This is the default built-in font format.
  */
 #ifndef EGUI_CONFIG_FUNCTION_FONT_FORMAT_4
-#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_4 1
+#define EGUI_CONFIG_FUNCTION_FONT_FORMAT_4 (EGUI_CONFIG_COLOR_DEPTH != 1)
 #endif
 
 /**

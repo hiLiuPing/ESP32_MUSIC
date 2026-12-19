@@ -416,7 +416,11 @@ void egui_api_delay(uint32_t ms)
 /** Clear one PFB-sized memory block using the configured memory backend. */
 void egui_api_pfb_clear(void *s, int n)
 {
+#if EGUI_CONFIG_COLOR_DEPTH == 1 && EGUI_CONFIG_MONO1_BACKGROUND == 1
+    egui_api_memset(s, 0xFF, n);
+#else
     egui_api_memset(s, 0, n);
+#endif
 }
 
 /** Set one memory range using the configured memory backend. */
@@ -448,7 +452,11 @@ void egui_api_memcpy(void *dst, const void *src, int n)
 /** Clear one PFB-sized memory block using the default libc backend. */
 void egui_api_pfb_clear(void *s, int n)
 {
+#if EGUI_CONFIG_COLOR_DEPTH == 1 && EGUI_CONFIG_MONO1_BACKGROUND == 1
+    memset(s, 0xFF, n);
+#else
     memset(s, 0, n);
+#endif
 }
 
 /** Set one memory range using the default libc backend. */

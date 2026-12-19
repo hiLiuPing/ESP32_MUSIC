@@ -197,7 +197,11 @@ void egui_core_draw_view_group(egui_core_t *core, egui_region_t *p_region_dirty,
     egui_dim_t tmp_pfb_width;
     egui_dim_t tmp_pfb_height;
     egui_dim_t pfb_width_count, pfb_height_count;
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    uint32_t pfb_total_pixel_count = (uint32_t)core->pfb_total_buffer_size * 8U;
+#else
     uint32_t pfb_total_pixel_count = (uint32_t)core->pfb_total_buffer_size / sizeof(egui_color_int_t);
+#endif
     uint8_t reverse_x = core->pfb_scan_reverse_x;
     uint8_t reverse_y = core->pfb_scan_reverse_y;
 
@@ -251,7 +255,12 @@ void egui_core_draw_view_group(egui_core_t *core, egui_region_t *p_region_dirty,
 
             egui_canvas_init(&core->canvas, core, core->pfb, &region);
 
-            int pfb_total_buffer_size = region.size.width * region.size.height * sizeof(egui_color_int_t);
+            int pfb_total_buffer_size;
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+            pfb_total_buffer_size = (int)EGUI_PFB_BUFFER_SIZE(region.size.width, region.size.height);
+#else
+            pfb_total_buffer_size = region.size.width * region.size.height * (int)sizeof(egui_color_int_t);
+#endif
             egui_api_pfb_clear(core->pfb, pfb_total_buffer_size);
 
             view_group->base.api->draw((egui_view_t *)view_group);
@@ -311,25 +320,47 @@ void egui_core_set_punch_region(egui_core_t *core, int16_t x, int16_t y, int16_t
     }
 }
 
-#define EGUI_CORE_REFRESH_INTERVAL_MS (1000 / EGUI_CONFIG_MAX_FPS)
+/**
+ * Return the next whole-millisecond refresh interval while preserving the
+ * fractional part of 1000 / MAX_FPS across callbacks.  For example, 51 FPS
+ * alternates 19 ms and 20 ms periods and averages 19.6078 ms per frame.
+ */
+static uint32_t egui_core_next_refresh_interval_ms(egui_core_t *core)
+{
+    uint32_t interval = 1000U / (uint32_t)EGUI_CONFIG_MAX_FPS;
+    uint32_t remainder = 1000U % (uint32_t)EGUI_CONFIG_MAX_FPS;
 
-/** Timer callback that keeps the auto-refresh loop close to the configured FPS cap. */
+    core->system.refresh_remainder += remainder;
+    if (core->system.refresh_remainder >= (uint32_t)EGUI_CONFIG_MAX_FPS)
+    {
+        core->system.refresh_remainder -= (uint32_t)EGUI_CONFIG_MAX_FPS;
+        interval++;
+    }
+    return interval;
+}
+
+/** Timer callback that keeps the auto-refresh loop on the configured average FPS. */
 void egui_refresh_timer_callback(egui_timer_t *timer)
 {
     egui_core_t *core = (egui_core_t *)timer->user_data;
-    uint32_t start_time = egui_api_timer_get_current_core(core);
+    uint32_t start_time;
+    uint32_t work_time;
+    uint32_t interval_ms;
 
+    start_time = egui_api_timer_get_current_core(core);
     egui_core_refresh_screen(core);
-    start_time = egui_api_timer_get_current_core(core) - start_time;
+    work_time = egui_api_timer_get_current_core(core) - start_time;
+    interval_ms = egui_core_next_refresh_interval_ms(core);
 
-    // If one frame already consumed the budget, wake again immediately on the next tick.
-    if (start_time >= EGUI_CORE_REFRESH_INTERVAL_MS)
+    // If one frame consumed its whole slot, retry on the next tick instead of
+    // building up a catch-up backlog of stale frames.
+    if (work_time >= interval_ms)
     {
         egui_timer_start_timer(core, timer, 1, 0);
     }
     else
     {
-        egui_timer_start_timer(core, timer, EGUI_CORE_REFRESH_INTERVAL_MS - start_time, 0);
+        egui_timer_start_timer(core, timer, interval_ms - work_time, 0);
     }
 }
 
@@ -697,7 +728,7 @@ static void egui_core_apply_render_config(egui_core_t *core, const egui_core_ren
     uint8_t color_16_swap = EGUI_CONFIG_COLOR_16_SWAP ? 1U : 0U;
 #if EGUI_CONFIG_FUNCTION_SOFTWARE_ROTATION_ENABLE
     uint8_t software_rotation = EGUI_CONFIG_FUNCTION_SOFTWARE_ROTATION_ENABLE ? 1U : 0U;
-    egui_color_int_t *rotation_scratch = NULL;
+    egui_pfb_storage_t *rotation_scratch = NULL;
 #endif
 
     if (core == NULL)
@@ -740,7 +771,7 @@ static void egui_core_apply_render_config(egui_core_t *core, const egui_core_ren
     if (core->render.rotation_scratch == NULL || !core->render.rotation_scratch_owned)
     {
         egui_core_release_rotation_scratch(core);
-        core->render.rotation_scratch = (egui_color_int_t *)egui_api_malloc(core, core->pfb_total_buffer_size);
+        core->render.rotation_scratch = (egui_pfb_storage_t *)egui_api_malloc(core, core->pfb_total_buffer_size);
         if (core->render.rotation_scratch == NULL)
         {
             EGUI_LOG_ERR("rotation scratch alloc failed, bytes=%d\n", core->pfb_total_buffer_size);
@@ -851,7 +882,7 @@ void egui_core_init_display_scene(egui_core_t *core, int16_t screen_w, int16_t s
 }
 
 /** Initialize one core instance, bind its PFB manager/canvas, and bootstrap every runtime subsystem. */
-void egui_init_display(egui_core_t *core, int16_t screen_w, int16_t screen_h, egui_color_int_t **pfb_bufs, int buf_count, int pfb_w, int pfb_h)
+void egui_init_display(egui_core_t *core, int16_t screen_w, int16_t screen_h, egui_pfb_storage_t **pfb_bufs, int buf_count, int pfb_w, int pfb_h)
 {
     int i;
 
@@ -868,7 +899,11 @@ void egui_init_display(egui_core_t *core, int16_t screen_w, int16_t screen_h, eg
     core->canvas.core = core;
     core->screen_width = screen_w;
     core->screen_height = screen_h;
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    core->color_bytes = 0;
+#else
     core->color_bytes = EGUI_CONFIG_COLOR_DEPTH >> 3;
+#endif
     egui_core_reset_pfb_scan_direction(core);
 
     egui_core_pfb_set_buffer(core, pfb_bufs[0], pfb_w, pfb_h);
@@ -943,9 +978,9 @@ void egui_setup_display(egui_core_t *core, const egui_display_setup_t *setup)
 }
 
 /** Primary-display convenience wrapper that builds the PFB pointer array from the compile-time buffer declaration. */
-void egui_init(egui_core_t *core, egui_color_int_t pfb[][EGUI_CONFIG_PFB_WIDTH * EGUI_CONFIG_PFB_HEIGHT])
+void egui_init(egui_core_t *core, egui_pfb_storage_t pfb[][EGUI_PFB_BUFFER_SIZE(EGUI_CONFIG_PFB_WIDTH, EGUI_CONFIG_PFB_HEIGHT)])
 {
-    egui_color_int_t *pfb_bufs[EGUI_CONFIG_PFB_BUFFER_COUNT];
+    egui_pfb_storage_t *pfb_bufs[EGUI_CONFIG_PFB_BUFFER_COUNT];
     int i;
 
     for (i = 0; i < EGUI_CONFIG_PFB_BUFFER_COUNT; i++)

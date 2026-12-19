@@ -1,4 +1,6 @@
 #include "canvas/egui_canvas.h"
+
+#if EGUI_CONFIG_COLOR_DEPTH != 1
 #include "core/egui_api.h"
 #include "utils/egui_fixmath.h"
 
@@ -1409,3 +1411,5 @@ void egui_canvas_draw_arc_hq(egui_canvas_t *self, egui_dim_t cx, egui_dim_t cy, 
         end_angle -= 360;
     } while (end_angle > 0);
 }
+
+#endif /* !MONO1 */

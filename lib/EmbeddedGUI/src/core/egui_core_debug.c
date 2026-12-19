@@ -329,7 +329,13 @@ static void egui_debug_draw_overlay_for_current_pfb(egui_core_t *core, const egu
 
     egui_canvas_calc_work_region(canvas, &region_screen);
     egui_canvas_draw_rectangle_fill(canvas, overlay_region.location.x, overlay_region.location.y, overlay_region.size.width, overlay_region.size.height,
-                                    EGUI_COLOR_BLACK, EGUI_DEBUG_MONITOR_OVERLAY_BG_ALPHA);
+                                    EGUI_COLOR_BLACK,
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+                                    EGUI_ALPHA_100
+#else
+                                    EGUI_DEBUG_MONITOR_OVERLAY_BG_ALPHA
+#endif
+    );
 
     egui_region_copy(&text_region, &overlay_region);
     if (text_region.size.width <= (EGUI_DEBUG_MONITOR_OVERLAY_PADDING << 1) || text_region.size.height <= (EGUI_DEBUG_MONITOR_OVERLAY_PADDING << 1))

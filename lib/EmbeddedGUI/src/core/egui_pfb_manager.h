@@ -37,7 +37,7 @@ typedef struct egui_pfb_flush_params
  */
 struct egui_pfb_manager
 {
-    egui_color_int_t *buffers[EGUI_PFB_BUFFER_MAX_COUNT];            // ring of PFB storage blocks
+    egui_pfb_storage_t *buffers[EGUI_PFB_BUFFER_MAX_COUNT];          // ring of PFB storage blocks
     egui_pfb_flush_params_t flush_params[EGUI_PFB_BUFFER_MAX_COUNT]; // draw parameters paired with each queued block
 
     int16_t width;         // width of one PFB tile in pixels
@@ -58,21 +58,21 @@ struct egui_pfb_manager
  * Initialize PFB manager with a single buffer.
  * Call egui_pfb_manager_add_buffer() to add more buffers for multi-buffering.
  */
-void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_color_int_t *pfb, int16_t width, int16_t height, int color_bytes);
+void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_pfb_storage_t *pfb, int16_t width, int16_t height, int color_bytes);
 
 /**
  * Add an additional buffer to the ring.
  * Can be called multiple times up to EGUI_CONFIG_PFB_BUFFER_COUNT total.
  * Must be called before rendering starts (i.e., before egui_screen_on).
  */
-void egui_pfb_manager_add_buffer(egui_pfb_manager_t *mgr, egui_color_int_t *buf);
+void egui_pfb_manager_add_buffer(egui_pfb_manager_t *mgr, egui_pfb_storage_t *buf);
 
 /**
  * Get the current render buffer for CPU to draw into.
  * If all buffers are occupied (ring full), blocks until DMA frees one.
  * Returns pointer to the buffer at render_idx.
  */
-egui_color_int_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr);
+egui_pfb_storage_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr);
 
 /**
  * Submit the current render buffer to the flush queue.
@@ -80,7 +80,7 @@ egui_color_int_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr);
  * If DMA is idle and display driver supports async, starts DMA immediately.
  * If buffer_count == 1, performs synchronous draw.
  */
-void egui_pfb_manager_submit(egui_pfb_manager_t *mgr, int16_t x, int16_t y, int16_t w, int16_t h, const egui_color_int_t *data);
+void egui_pfb_manager_submit(egui_pfb_manager_t *mgr, int16_t x, int16_t y, int16_t w, int16_t h, const egui_pfb_storage_t *data);
 
 /**
  * Called from DMA completion ISR (or equivalent callback).
@@ -132,10 +132,10 @@ void egui_pfb_manager_bus_release(egui_pfb_manager_t *mgr);
  * Legacy: enable double buffering with a backup buffer.
  * Equivalent to egui_pfb_manager_add_buffer(mgr, backup).
  */
-void egui_pfb_manager_set_backup_buffer(egui_pfb_manager_t *mgr, egui_color_int_t *backup);
+void egui_pfb_manager_set_backup_buffer(egui_pfb_manager_t *mgr, egui_pfb_storage_t *backup);
 
 /** Legacy: get the current render buffer pointer, equivalent to `buffers[render_idx]`. */
-egui_color_int_t *egui_pfb_manager_get_active(egui_pfb_manager_t *mgr);
+egui_pfb_storage_t *egui_pfb_manager_get_active(egui_pfb_manager_t *mgr);
 
 /** Legacy swap hook kept for old double-buffer call sites. Multi-buffer users should call submit/notify instead. */
 void egui_pfb_manager_swap(egui_pfb_manager_t *mgr);

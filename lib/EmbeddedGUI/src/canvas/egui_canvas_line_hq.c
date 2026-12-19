@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief High-quality line/polyline drawing with sub-pixel sampling.
  *
@@ -1103,3 +1105,5 @@ void egui_canvas_draw_arc_round_cap_hq(egui_canvas_t *self, egui_dim_t cx, egui_
     egui_canvas_draw_circle_fill_hq(self, sx, sy, cap_r, color, alpha);
     egui_canvas_draw_circle_fill_hq(self, ex, ey, cap_r, color, alpha);
 }
+
+#endif /* !MONO1 */

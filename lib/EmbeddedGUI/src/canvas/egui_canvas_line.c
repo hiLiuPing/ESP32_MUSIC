@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief Line drawing helpers shared by the public canvas line APIs.
  *
@@ -502,3 +504,5 @@ void egui_canvas_draw_line_segment(egui_canvas_t *self, egui_dim_t x1, egui_dim_
 
     egui_canvas_draw_thick_line_scan(self, x1, y1, x2, y2, stroke_width, color, alpha, 0);
 }
+
+#endif /* !MONO1 */

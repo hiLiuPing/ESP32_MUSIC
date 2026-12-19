@@ -30,9 +30,14 @@ struct egui_font
     extern const egui_font_api_t _type##_api_table;                                                                                                            \
     static _type _name = {.base = {.res = _res, .api = &_type##_api_table}}
 
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+/* Multi-bit colour/font objects are not exported into native MONO1 builds. */
+#define EGUI_FONT_SUB_DEFINE_CONST(_type, _name, _res)
+#else
 #define EGUI_FONT_SUB_DEFINE_CONST(_type, _name, _res)                                                                                                         \
     extern const egui_font_api_t _type##_api_table;                                                                                                            \
     _type const _name = {.base = {.res = _res, .api = &_type##_api_table}}
+#endif
 
 #define EGUI_FONT_SUB_DEFINE(_type, _name, _res)                                                                                                               \
     extern const egui_font_api_t _type##_api_table;                                                                                                            \

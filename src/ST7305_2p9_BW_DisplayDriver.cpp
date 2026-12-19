@@ -1,5 +1,6 @@
 #include "ST73XX_UI.h"
 #include "ST7305_2p9_BW_DisplayDriver.h"
+#include "bsp/st7305_mono1.h"
 #include <stdlib.h>
 
 #define ABS_DIFF(x, y) (((x) > (y))? ((x) - (y)) : ((y) - (x)))
@@ -110,6 +111,17 @@ void ST7305_2p9_BW_DisplayDriver::blitRgb565(int16_t x, int16_t y,
             writePackedPoint(physical_x, physical_y, luminance < threshold);
         }
     }
+}
+
+void ST7305_2p9_BW_DisplayDriver::blitMono1(int16_t x, int16_t y, int16_t width,
+                                            int16_t height, const uint8_t *pixels,
+                                            uint16_t stride_bytes) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return;
+    }
+    st7305_mono1_blit(display_buffer, static_cast<uint16_t>(x), static_cast<uint16_t>(y),
+                      static_cast<uint16_t>(width), static_cast<uint16_t>(height), pixels,
+                      stride_bytes);
 }
 
 void ST7305_2p9_BW_DisplayDriver::setQuantizeMode(ST7305QuantizeMode mode) {

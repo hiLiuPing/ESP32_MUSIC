@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief Ellipse drawing with midpoint algorithm and anti-aliasing.
  *
@@ -149,6 +151,7 @@ static int64_t ellipse_inv_grad_from_approx(int64_t gx, int64_t gy)
         return ((int64_t)128 << 24) / (int64_t)grad_half;
     }
 }
+
 
 /**
  * @brief Get anti-aliased alpha for an ellipse edge pixel using signed distance field.
@@ -983,3 +986,5 @@ void egui_canvas_draw_ellipse(egui_canvas_t *self, egui_dim_t center_x, egui_dim
         ellipse_draw_outline_scanline(&draw_ctx, abs_y, abs_dy, &outer_info, &inner_info);
     }
 }
+
+#endif /* !MONO1 */

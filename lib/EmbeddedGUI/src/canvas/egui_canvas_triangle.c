@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief Triangle fill and outline helpers.
  *
@@ -434,3 +436,5 @@ void egui_canvas_draw_triangle(egui_canvas_t *self, egui_dim_t x1, egui_dim_t y1
     egui_canvas_draw_line(self, x2, y2, x3, y3, 1, color, alpha);
     egui_canvas_draw_line(self, x3, y3, x1, y1, 1, color, alpha);
 }
+
+#endif /* !MONO1 */

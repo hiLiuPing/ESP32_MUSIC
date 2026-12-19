@@ -1584,7 +1584,7 @@ static void ui_HomePage_draw_sky_group(egui_canvas_t *canvas,
 
 static void ui_HomePage_draw_scene(egui_canvas_t *canvas)
 {
-#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565
+#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_COLOR_DEPTH == 1
 
     static const egui_image_std_t *const bikes[] =
     {
@@ -2157,7 +2157,7 @@ static void ui_HomePage_draw_top_status(egui_canvas_t *canvas,
     const egui_font_t *small_font = EGUI_FONT_OF(&egui_res_font_montserrat_16_4);
     const egui_font_t *carousel_font = EGUI_FONT_OF(&egui_res_font_montserrat_12_4);
     const egui_font_t *heiti_font_16;
-#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565
+#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_COLOR_DEPTH == 1
     const egui_image_std_t *weather_icon;
 #endif
     const char *carousel_text;
@@ -2200,7 +2200,7 @@ static void ui_HomePage_draw_top_status(egui_canvas_t *canvas,
                  EGUI_ALIGN_CENTER | EGUI_ALIGN_VCENTER,
                  top_text_rgb);
 
-#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565
+#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_COLOR_DEPTH == 1
     weather_icon = ui_weather_icon_get_mask(status->weather_icon_id);
     if (weather_icon != NULL)
     {

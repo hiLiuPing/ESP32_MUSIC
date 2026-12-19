@@ -14,6 +14,7 @@ enum class UiPage : uint8_t {
     Setting,
     Poetry,
     FileBrowser,
+    MonoSelfTest,
 };
 
 struct GuiPageDescriptor {

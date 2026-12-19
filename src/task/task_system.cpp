@@ -15,6 +15,7 @@
 #include "task/user_KeyTask.h"
 #include "task/file_manager_task.h"
 #include "task/weather_sync_task.h"
+#include "app_egui_config.h"
 
 QueueHandle_t KeyEventQueue = nullptr;
 QueueHandle_t GuiKeyQueue = nullptr;
@@ -84,8 +85,13 @@ void task_system_init() {
     player_app_attach_mutex(PlayerStatusMutex);
     app_data_attach_mutex(AppDataMutex);
 
-    require_task(xTaskCreate(hardware_init_task, "HardwareInit", 4096, nullptr, 5, nullptr),
+    require_task(xTaskCreate(hardware_init_task, "HardwareInit", 8192, nullptr, 5, nullptr),
                  "HardwareInit");
+#if MONO1_SELFTEST_ENABLE
+    require_task(xTaskCreatePinnedToCore(gui_task, "Gui", 16384, nullptr, 2, nullptr, 0),
+                 "Gui");
+    Serial.println("[BOOT] MONO1 self-test: only HardwareInit and Gui tasks enabled");
+#else
     require_task(xTaskCreate(user_KeyTask, "KeyTask", 3072, nullptr, 3, nullptr),
                  "KeyTask");
     require_task(xTaskCreate(user_KeyManllegeTask, "KeyMgrTask", 3072, nullptr, 3, nullptr),
@@ -108,6 +114,7 @@ void task_system_init() {
 #else
     Serial.println("[HomeDemo] weather synchronization disabled");
 #endif
+#endif /* MONO1_SELFTEST_ENABLE */
     Serial.printf("[MEM] after tasks internal_free=%lu internal_largest=%lu\n",
                   static_cast<unsigned long>(
                       heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),

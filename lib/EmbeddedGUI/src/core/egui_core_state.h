@@ -155,6 +155,7 @@ typedef struct egui_core_system_state
 {
     egui_timer_t refresh_timer; /* periodic timer that drives frame refresh scheduling */
     egui_timer_t *timer_root;   /* head of the sorted timer queue managed by the core */
+    uint32_t refresh_remainder; /* accumulated fractional milliseconds for exact MAX_FPS pacing */
     uint8_t is_suspended;       /* non-zero when rendering/input work should stay paused */
 #if EGUI_CONFIG_FUNCTION_SUPPORT_FOCUS
     egui_focus_manager_t focus_manager; /* currently focused view inside this core */
@@ -207,7 +208,7 @@ typedef struct egui_core_render_state
     uint8_t color_16_swap;              // non-zero when RGB565 output bytes must be swapped before flush
     uint8_t software_rotation;          // non-zero when runtime rotation is handled in software instead of hardware
     uint8_t rotation_scratch_owned;     // non-zero when rotation_scratch was allocated by the core and must be freed by the core
-    egui_color_int_t *rotation_scratch; // temporary tile buffer used while rotating PFB data in software
+    egui_pfb_storage_t *rotation_scratch; // temporary tile buffer used while rotating PFB data in software
 } egui_core_render_state_t;
 
 /* Ends C function definitions when using C++ */

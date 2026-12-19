@@ -55,9 +55,24 @@ void display_init(egui_core_t *) {
 
 void display_draw_area(egui_core_t *, int16_t x, int16_t y, int16_t width,
                        int16_t height, const egui_color_int_t *data) {
+#if EGUI_CONFIG_COLOR_DEPTH != 1
     bsp_display().blitRgb565(x, y, width, height,
                             reinterpret_cast<const uint16_t *>(data));
+#else
+    EGUI_UNUSED(x);
+    EGUI_UNUSED(y);
+    EGUI_UNUSED(width);
+    EGUI_UNUSED(height);
+    EGUI_UNUSED(data);
+#endif
 }
+
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+void display_draw_area_mono1(egui_core_t *, const egui_mono1_tile_t *tile) {
+    bsp_display().blitMono1(tile->x, tile->y, tile->width, tile->height,
+                            tile->data, tile->stride_bytes);
+}
+#endif
 
 void display_flush(egui_core_t *) {
     bsp_display().display();
@@ -70,6 +85,11 @@ void display_set_power(egui_core_t *, uint8_t on) {
 const egui_display_driver_ops_t display_ops = {
     .init = display_init,
     .draw_area = display_draw_area,
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    .draw_area_mono1 = display_draw_area_mono1,
+#else
+    .draw_area_mono1 = nullptr,
+#endif
     .wait_draw_complete = nullptr,
     .flush = display_flush,
     .set_brightness = nullptr,
@@ -104,7 +124,7 @@ bool egui_port_start() {
     }
 
     egui_platform_register(&platform);
-    egui_color_int_t *buffers[EGUI_CONFIG_PFB_BUFFER_COUNT];
+    egui_pfb_storage_t *buffers[EGUI_CONFIG_PFB_BUFFER_COUNT];
     for (int index = 0; index < EGUI_CONFIG_PFB_BUFFER_COUNT; ++index) {
         buffers[index] = egui_pfb[index];
     }

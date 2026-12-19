@@ -11,7 +11,7 @@
  */
 
 /** Return the raw PFB pointer currently bound to the core. */
-egui_color_int_t *egui_core_get_pfb_buffer_ptr(egui_core_t *core)
+egui_pfb_storage_t *egui_core_get_pfb_buffer_ptr(egui_core_t *core)
 {
     return core->pfb;
 }
@@ -35,12 +35,16 @@ void egui_pfb_bus_release(egui_core_t *core)
 }
 
 /** Bind the primary PFB buffer and precompute how many tiles cover the current screen. */
-void egui_core_pfb_set_buffer(egui_core_t *core, egui_color_int_t *pfb, uint16_t width, uint16_t height)
+void egui_core_pfb_set_buffer(egui_core_t *core, egui_pfb_storage_t *pfb, uint16_t width, uint16_t height)
 {
     core->pfb = pfb;
     core->pfb_width = width;
     core->pfb_height = height;
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    core->pfb_total_buffer_size = (int)EGUI_PFB_BUFFER_SIZE(width, height);
+#else
     core->pfb_total_buffer_size = width * height * core->color_bytes;
+#endif
 
     // Calculate the number of pixels in each row and column of the PFB
     core->pfb_width_count = (core->screen_width + width - 1) / width;
@@ -162,7 +166,7 @@ void egui_core_draw_data(egui_core_t *core, egui_region_t *p_region)
     int16_t y = p_region->location.y;
     int16_t w = p_region->size.width;
     int16_t h = p_region->size.height;
-    const egui_color_int_t *data = core->pfb;
+    const egui_pfb_storage_t *data = core->pfb;
 
 #if EGUI_CONFIG_FUNCTION_SOFTWARE_ROTATION_ENABLE
     // Runtime software rotation (replaces compile-time EGUI_CONFIG_FUNCTION_SOFTWARE_ROTATION_ENABLE)
@@ -172,7 +176,7 @@ void egui_core_draw_data(egui_core_t *core, egui_region_t *p_region)
         // Only rotate in software when the display driver does not expose a hardware rotation callback.
         if (drv != NULL && drv->rotation != EGUI_DISPLAY_ROTATION_0 && drv->ops->set_rotation == NULL)
         {
-            egui_color_int_t *scratch = core->render.rotation_scratch;
+            egui_pfb_storage_t *scratch = core->render.rotation_scratch;
             if (scratch != NULL)
             {
                 int scratch_size = core->pfb_width * core->pfb_height;

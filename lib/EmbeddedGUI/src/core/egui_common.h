@@ -92,7 +92,13 @@ extern "C" {
 
 /* The most simple macro to create a color from R,G and B values.
  * Keep the scalar full value canonical; endian only changes memory byte order. */
-#if EGUI_CONFIG_COLOR_DEPTH == 8
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+/*
+ * MONO1 colours are semantic paint roles.  RGB constants are collapsed at
+ * compile time; no luminance or threshold calculation exists in the runtime.
+ */
+#define EGUI_COLOR_MAKE_INIT(_r8, _g8, _b8) {((uint8_t)(((((uint16_t)(_r8)) + ((uint16_t)(_g8)) + ((uint16_t)(_b8))) >= 384U) ? 1U : 0U))}
+#elif EGUI_CONFIG_COLOR_DEPTH == 8
 #define EGUI_COLOR_MAKE_INIT(_r8, _g8, _b8) {((uint8_t)((((uint16_t)(_r8)) + ((uint16_t)(_g8)) + ((uint16_t)(_b8))) / 3U))}
 #elif EGUI_CONFIG_COLOR_DEPTH == 16
 #define EGUI_COLOR_MAKE_INIT(_r8, _g8, _b8) {((uint16_t)(((((uint16_t)(_r8)) & 0xF8U) << 8) | ((((uint16_t)(_g8)) & 0xFCU) << 3) | (((uint16_t)(_b8)) >> 3)))}
@@ -107,7 +113,10 @@ extern "C" {
 
 #define EGUI_COLOR_NAMED_INIT(_color) _color##_INIT
 
-#if EGUI_CONFIG_COLOR_DEPTH == 8
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+#define EGUI_COLOR_RGB888_TRANS(_color) (_color)
+#define EGUI_COLOR_RGB565_TRANS(_color) (_color)
+#elif EGUI_CONFIG_COLOR_DEPTH == 8
 #define EGUI_COLOR_RGB888_TRANS(_color)                                                                                                                        \
     EGUI_COLOR_MAKE(((egui_color_rgb888_t *)&_color)->color.red, ((egui_color_rgb888_t *)&_color)->color.green, ((egui_color_rgb888_t *)&_color)->color.blue)  \
             .full
@@ -229,6 +238,12 @@ struct egui_mem_monitor
 typedef union egui_color_gray8_t
 {
     uint8_t full;
+    struct
+    {
+        uint8_t red;
+        uint8_t green;
+        uint8_t blue;
+    } color;
 } egui_color_gray8_t;
 
 /*!
@@ -299,6 +314,10 @@ typedef union egui_color_rgb888_t
  *            subject to change. Please do NOT use them in your applications.
  */
 
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+#define egui_color_t     egui_color_gray8_t
+#define egui_color_int_t uint16_t
+#else
 #if EGUI_CONFIG_COLOR_DEPTH == 8
 #define egui_color_t     egui_color_gray8_t
 #define egui_color_int_t uint8_t
@@ -309,7 +328,21 @@ typedef union egui_color_rgb888_t
 #define egui_color_t     egui_color_rgb888_t
 #define egui_color_int_t uint32_t
 #else
-#error "Invalid EGUI_CONFIG_COLOR_DEPTH in egui_conf.h! Set it to 8, 16 or 32!"
+#error "Invalid EGUI_CONFIG_COLOR_DEPTH in egui_conf.h! Set it to 1, 8, 16 or 32!"
+#endif
+#endif
+
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+#define EGUI_PFB_STRIDE_BYTES(_width) ((((uint32_t)(_width)) + 7UL) >> 3)
+#define EGUI_PFB_BUFFER_SIZE(_width, _height) (EGUI_PFB_STRIDE_BYTES(_width) * ((uint32_t)(_height)))
+typedef uint8_t egui_pfb_storage_t;
+typedef uint8_t egui_mono_tone_t;
+#define EGUI_MONO_TONE_0 ((egui_mono_tone_t)0)
+#define EGUI_MONO_TONE_1 ((egui_mono_tone_t)1)
+#else
+#define EGUI_PFB_STRIDE_BYTES(_width) ((uint32_t)(_width))
+#define EGUI_PFB_BUFFER_SIZE(_width, _height) (((uint32_t)(_width)) * ((uint32_t)(_height)))
+typedef egui_color_int_t egui_pfb_storage_t;
 #endif
 
 typedef uint8_t egui_alpha_t; /*!< Alpha value in range 0-255 */
@@ -366,7 +399,9 @@ static __EGUI_UNUSED_ATTR__ egui_alpha_t egui_color_alpha_mix(egui_alpha_t alpha
 /** Blend one foreground color over one background color with a single alpha factor. */
 static __EGUI_UNUSED_ATTR__ egui_color_t egui_rgb_mix(egui_color_t back_color, egui_color_t fore_color, egui_alpha_t fore_alpha)
 {
-#if (EGUI_CONFIG_COLOR_DEPTH == 16)
+#if (EGUI_CONFIG_COLOR_DEPTH == 1)
+    return (fore_alpha >= 128U) ? fore_color : back_color;
+#elif (EGUI_CONFIG_COLOR_DEPTH == 16)
     /* Early-out for fully opaque / fully transparent */
     if (fore_alpha > 251)
     {
@@ -401,7 +436,10 @@ static __EGUI_UNUSED_ATTR__ egui_color_t egui_rgb_mix(egui_color_t back_color, e
 /** Pointer-based variant of `egui_rgb_mix()` for hot paths that already work on addresses. */
 static __EGUI_UNUSED_ATTR__ void egui_rgb_mix_ptr(egui_color_t *p_back_color, egui_color_t *p_fore_color, egui_color_t *p_out_color, egui_alpha_t fore_alpha)
 {
-#if (EGUI_CONFIG_COLOR_DEPTH == 16)
+#if (EGUI_CONFIG_COLOR_DEPTH == 1)
+    *p_out_color = (fore_alpha >= 128U) ? *p_fore_color : *p_back_color;
+    return;
+#elif (EGUI_CONFIG_COLOR_DEPTH == 16)
     if (fore_alpha > 251)
     {
         p_out_color->full = p_fore_color->full;

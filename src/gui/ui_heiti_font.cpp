@@ -78,9 +78,15 @@ struct GlyphCacheEntry {
 };
 
 FontContext contexts[3] = {
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    {{nullptr, nullptr}, "/heiti_1_16.bin", 16U},
+    {{nullptr, nullptr}, "/heiti_1_18.bin", 18U},
+    {{nullptr, nullptr}, "/heiti_1_20.bin", 20U},
+#else
     {{nullptr, nullptr}, "/heiti_4_16.bin", 16U},
     {{nullptr, nullptr}, "/heiti_4_18.bin", 18U},
     {{nullptr, nullptr}, "/heiti_4_20.bin", 20U},
+#endif
 };
 GlyphCacheEntry glyph_cache[GLYPH_CACHE_SLOTS] = {};
 uint32_t glyph_cache_age = 0U;

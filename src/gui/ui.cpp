@@ -9,6 +9,7 @@
 #include "gui/screens/ui_setting_page.h"
 #include "gui/screens/ui_poetry_page.h"
 #include "gui/screens/ui_file_browser_page.h"
+#include "gui/screens/ui_mono1_selftest_page.h"
 #include "gui/ui_popups.h"
 #include "gui/ui_heiti_font.h"
 #include "app/settings_app.h"
@@ -23,6 +24,17 @@ constexpr const char *MENU_GLYPHS =
 void gui_init() {
     gui_page_manager_init();
 
+#if MONO1_SELFTEST_ENABLE
+    if (!gui_page_manager_register(&ui_mono1_selftest_page_descriptor())) {
+        Serial.println("[GUI] failed to register MONO1 self-test page");
+        abort();
+    }
+    if (!gui_page_manager_load(UiPage::MonoSelfTest)) {
+        Serial.println("[GUI] failed to load MONO1 self-test page");
+        abort();
+    }
+    Serial.println("[GUI] MONO1 self-test active; fonts/poetry/network tasks disabled");
+#else
     GuiPageDescriptor *pages[] = {
         &ui_boot_page_descriptor(),
         &ui_home_page_descriptor(),
@@ -44,4 +56,5 @@ void gui_init() {
     settings_app_init();
     ui_popups_init();
     (void)ui_heiti_font_cache_text(16U, MENU_GLYPHS);
+#endif
 }

@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief Quadratic and cubic bezier helpers based on adaptive subdivision.
  *
@@ -187,3 +189,5 @@ void egui_canvas_draw_bezier_cubic(egui_canvas_t *self, egui_dim_t x0, egui_dim_
 
     bezier_cubic_recursive(self, x0, y0, cx0, cy0, cx1, cy1, x1, y1, stroke_width, color, alpha, 0);
 }
+
+#endif /* !MONO1 */

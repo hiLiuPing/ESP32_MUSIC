@@ -10,7 +10,7 @@
  */
 
 /** Initialize the manager with one mandatory render buffer and a fully idle queue state. */
-void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_color_int_t *pfb, int16_t width, int16_t height, int color_bytes)
+void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_pfb_storage_t *pfb, int16_t width, int16_t height, int color_bytes)
 {
     int i;
     for (i = 0; i < EGUI_PFB_BUFFER_MAX_COUNT; i++)
@@ -21,7 +21,12 @@ void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_color_int_t *pfb, int16
     mgr->buffer_count = 1;
     mgr->width = width;
     mgr->height = height;
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    EGUI_UNUSED(color_bytes);
+    mgr->buffer_size_bytes = (int)EGUI_PFB_BUFFER_SIZE(width, height);
+#else
     mgr->buffer_size_bytes = width * height * color_bytes;
+#endif
     mgr->render_idx = 0;
     mgr->flush_idx = 0;
     mgr->pending_count = 0;
@@ -30,7 +35,7 @@ void egui_pfb_manager_init(egui_pfb_manager_t *mgr, egui_color_int_t *pfb, int16
 }
 
 /** Append one extra PFB storage block to the render/flush ring before rendering starts. */
-void egui_pfb_manager_add_buffer(egui_pfb_manager_t *mgr, egui_color_int_t *buf)
+void egui_pfb_manager_add_buffer(egui_pfb_manager_t *mgr, egui_pfb_storage_t *buf)
 {
     if (mgr->buffer_count >= EGUI_PFB_BUFFER_MAX_COUNT || buf == NULL)
     {
@@ -41,7 +46,7 @@ void egui_pfb_manager_add_buffer(egui_pfb_manager_t *mgr, egui_color_int_t *buf)
 }
 
 /** Backward-compatible alias for enabling a second buffer. */
-void egui_pfb_manager_set_backup_buffer(egui_pfb_manager_t *mgr, egui_color_int_t *backup)
+void egui_pfb_manager_set_backup_buffer(egui_pfb_manager_t *mgr, egui_pfb_storage_t *backup)
 {
     egui_pfb_manager_add_buffer(mgr, backup);
 }
@@ -122,6 +127,23 @@ static void egui_pfb_manager_swap_rgb565_buffer(egui_color_int_t *buf, uint32_t 
 static void egui_pfb_manager_start_flush(egui_pfb_manager_t *mgr)
 {
     egui_display_driver_t *drv = egui_display_driver_get(mgr->core);
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    if (drv == NULL || drv->ops->draw_area_mono1 == NULL)
+    {
+        return;
+    }
+
+    egui_pfb_flush_params_t *mono_p = &mgr->flush_params[mgr->flush_idx];
+    egui_mono1_tile_t tile;
+    tile.x = mono_p->x;
+    tile.y = mono_p->y;
+    tile.width = mono_p->w;
+    tile.height = mono_p->h;
+    tile.stride_bytes = (uint16_t)EGUI_PFB_STRIDE_BYTES(mono_p->w);
+    tile.data = mgr->buffers[mgr->flush_idx];
+    mgr->dma_busy = 1;
+    drv->ops->draw_area_mono1(mgr->core, &tile);
+#else
     if (drv == NULL || drv->ops->draw_area == NULL)
     {
         return;
@@ -142,6 +164,7 @@ static void egui_pfb_manager_start_flush(egui_pfb_manager_t *mgr)
     egui_pfb_flush_params_t *p = &mgr->flush_params[mgr->flush_idx];
     mgr->dma_busy = 1;
     drv->ops->draw_area(mgr->core, p->x, p->y, p->w, p->h, mgr->buffers[mgr->flush_idx]);
+#endif
 }
 
 /** Advance the flush queue after one tile transfer completes and auto-start the next queued tile when allowed. */
@@ -183,13 +206,13 @@ static void egui_pfb_manager_wait_last_complete(egui_pfb_manager_t *mgr)
 }
 
 /** Return the buffer currently reserved for CPU rendering. */
-egui_color_int_t *egui_pfb_manager_get_active(egui_pfb_manager_t *mgr)
+egui_pfb_storage_t *egui_pfb_manager_get_active(egui_pfb_manager_t *mgr)
 {
     return mgr->buffers[mgr->render_idx];
 }
 
 /** Get a renderable buffer, blocking only when every ring slot is still owned by the flush side. */
-egui_color_int_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr)
+egui_pfb_storage_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr)
 {
     // Ring full: all buffers occupied by pending/sending data.
     // Wait for DMA to free one.
@@ -206,12 +229,16 @@ egui_color_int_t *egui_pfb_manager_get_render_buffer(egui_pfb_manager_t *mgr)
  * Submit the current tile for flushing.
  * The render index is advanced first so CPU rendering can continue in parallel as soon as another free slot becomes available.
  */
-void egui_pfb_manager_submit(egui_pfb_manager_t *mgr, int16_t x, int16_t y, int16_t w, int16_t h, const egui_color_int_t *data)
+void egui_pfb_manager_submit(egui_pfb_manager_t *mgr, int16_t x, int16_t y, int16_t w, int16_t h, const egui_pfb_storage_t *data)
 {
     EGUI_UNUSED(data);
 
     egui_display_driver_t *drv = egui_display_driver_get(mgr->core);
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    if (drv == NULL || drv->ops->draw_area_mono1 == NULL)
+#else
     if (drv == NULL || drv->ops->draw_area == NULL)
+#endif
     {
         return;
     }

@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH != 1
+
 /**
  * @brief Polygon fill, outline, and polyline helpers.
  *
@@ -73,6 +75,7 @@ static void sort_polygon_intersections(egui_float_t *x_arr, uint8_t *edge_idx_ar
         edge_idx_arr[j + 1] = key_edge_idx;
     }
 }
+
 
 /**
  * @brief Convert the signed distance to one polygon edge into pixel coverage.
@@ -556,3 +559,5 @@ void egui_canvas_draw_polyline(egui_canvas_t *self, const egui_dim_t *points, ui
         }
     }
 }
+
+#endif /* !MONO1 */

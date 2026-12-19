@@ -77,7 +77,7 @@ typedef struct egui_debug_perf_stats
 
 struct egui_core
 {
-    egui_color_int_t *pfb;     // pointer to frame buffer
+    egui_pfb_storage_t *pfb;   // pointer to frame buffer
     int pfb_width;             // width of frame buffer
     int pfb_height;            // height of frame buffer
     int pfb_total_buffer_size; // size of frame buffer in bytes, for speed up.
@@ -127,7 +127,7 @@ struct egui_core
  * egui_init_display(). It automatically uses all buffers based on
  * EGUI_CONFIG_PFB_BUFFER_COUNT and the compile-time main-display macros.
  */
-void egui_init(egui_core_t *core, egui_color_int_t pfb[][EGUI_CONFIG_PFB_WIDTH * EGUI_CONFIG_PFB_HEIGHT]);
+void egui_init(egui_core_t *core, egui_pfb_storage_t pfb[][EGUI_PFB_BUFFER_SIZE(EGUI_CONFIG_PFB_WIDTH, EGUI_CONFIG_PFB_HEIGHT)]);
 
 /**
  * Initialize a secondary display core with explicit dimensions.
@@ -150,7 +150,7 @@ void egui_init(egui_core_t *core, egui_color_int_t pfb[][EGUI_CONFIG_PFB_WIDTH *
  * Runtime render flags such as RGB565 byte-swap and software rotation default to
  * the compile-time EGUI_CONFIG_* macros in this low-level helper.
  */
-void egui_init_display(egui_core_t *core, int16_t screen_w, int16_t screen_h, egui_color_int_t **pfb_bufs, int buf_count, int pfb_w, int pfb_h);
+void egui_init_display(egui_core_t *core, int16_t screen_w, int16_t screen_h, egui_pfb_storage_t **pfb_bufs, int buf_count, int pfb_w, int pfb_h);
 
 /** App-provided UI bootstrap callback used by `egui_setup_display()`. */
 typedef void (*egui_uicode_init_func_t)(egui_core_t *core);
@@ -161,7 +161,7 @@ typedef struct egui_core_render_config
 {
     uint8_t color_16_swap;              // non-zero when RGB565 output bytes must be swapped before flush
     uint8_t software_rotation;          // non-zero when runtime rotation is handled in software instead of hardware
-    egui_color_int_t *rotation_scratch; // optional caller-owned scratch buffer used for software rotation
+    egui_pfb_storage_t *rotation_scratch; // optional caller-owned scratch buffer used for software rotation
 } egui_core_render_config_t;
 
 typedef struct egui_display_setup
@@ -170,7 +170,7 @@ typedef struct egui_display_setup
     int screen_height;                              // logical screen height in pixels
     int pfb_width;                                  // one PFB tile width
     int pfb_height;                                 // one PFB tile height
-    egui_color_int_t **pfb_buffers;                 // array of PFB buffer pointers
+    egui_pfb_storage_t **pfb_buffers;               // array of PFB buffer pointers
     int pfb_buffer_count;                           // number of PFB buffers in the array
     egui_display_driver_t *display_driver;          // display driver bound to this core
     const egui_core_render_config_t *render_config; // optional per-core runtime render config; NULL uses compile-time defaults
@@ -239,9 +239,9 @@ void egui_core_refresh_screen(egui_core_t *core);
 /** Stop the automatic refresh timer without changing scene state. */
 void egui_core_stop_auto_refresh_screen(egui_core_t *core);
 /** Return the currently active PFB buffer pointer. */
-egui_color_int_t *egui_core_get_pfb_buffer_ptr(egui_core_t *core);
+egui_pfb_storage_t *egui_core_get_pfb_buffer_ptr(egui_core_t *core);
 /** Replace the current PFB buffer and update cached size metadata. */
-void egui_core_pfb_set_buffer(egui_core_t *core, egui_color_int_t *pfb, uint16_t width, uint16_t height);
+void egui_core_pfb_set_buffer(egui_core_t *core, egui_pfb_storage_t *pfb, uint16_t width, uint16_t height);
 /** Stop automatic refresh work for a powered-down display. */
 void egui_core_power_off(egui_core_t *core);
 /** Restart automatic refresh work for an active display. */

@@ -6,11 +6,13 @@
 extern "C" {
 #endif
 
-#if (EGUI_CONFIG_COLOR_DEPTH != 8) && (EGUI_CONFIG_COLOR_DEPTH != 16) && (EGUI_CONFIG_COLOR_DEPTH != 32)
-#error "EGUI_CONFIG_COLOR_DEPTH must be 8, 16, or 32."
+#if (EGUI_CONFIG_COLOR_DEPTH != 1) && (EGUI_CONFIG_COLOR_DEPTH != 8) && (EGUI_CONFIG_COLOR_DEPTH != 16) && (EGUI_CONFIG_COLOR_DEPTH != 32)
+#error "EGUI_CONFIG_COLOR_DEPTH must be 1, 8, 16, or 32."
 #endif
 
-#if EGUI_CONFIG_COLOR_DEPTH == 8
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+#define EGUI_CONFIG_VALIDATE_COLOR_BYTES 1
+#elif EGUI_CONFIG_COLOR_DEPTH == 8
 #define EGUI_CONFIG_VALIDATE_COLOR_BYTES 1
 #elif EGUI_CONFIG_COLOR_DEPTH == 16
 #define EGUI_CONFIG_VALIDATE_COLOR_BYTES 2
@@ -18,6 +20,31 @@ extern "C" {
 #define EGUI_CONFIG_VALIDATE_COLOR_BYTES 4
 #else
 #define EGUI_CONFIG_VALIDATE_COLOR_BYTES 1
+#endif
+
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+/*
+ * The native MONO1 build intentionally has no runtime RGB/Gray resource
+ * conversion path.  These features must stay out of the image.
+ */
+#if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB32 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_4 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_8 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_ALPHA_2 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_ALPHA_4 || EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_ALPHA_8
+#error "MONO1 accepts native 1-bit image resources only; disable RGB32/RGB565/GRAY and multi-bit alpha image decoders."
+#endif
+#if EGUI_CONFIG_FUNCTION_IMAGE_CODEC_QOI || EGUI_CONFIG_FUNCTION_IMAGE_CODEC_RLE || EGUI_CONFIG_FUNCTION_IMAGE_RUNTIME_SVG || EGUI_CONFIG_FUNCTION_IMAGE_FILE
+#error "MONO1 does not include runtime colour image codecs or file decoders."
+#endif
+#if EGUI_CONFIG_FUNCTION_FONT_FORMAT_2 || EGUI_CONFIG_FUNCTION_FONT_FORMAT_4 || EGUI_CONFIG_FUNCTION_FONT_FORMAT_8 || EGUI_CONFIG_FUNCTION_FONT_TTF
+#error "MONO1 accepts final 1-bit glyph masks only; disable multi-bit fonts and runtime TTF rasterization."
+#endif
+#if EGUI_CONFIG_FUNCTION_SOFTWARE_ROTATION_ENABLE
+#error "MONO1 packed-tile software rotation is not implemented; use a display driver coordinate map."
+#endif
+#if (EGUI_CONFIG_MONO1_BACKGROUND != 0) && (EGUI_CONFIG_MONO1_BACKGROUND != 1)
+#error "EGUI_CONFIG_MONO1_BACKGROUND must be 0 or 1."
+#endif
+#if (EGUI_CONFIG_MONO1_DITHER != 0) && (EGUI_CONFIG_MONO1_DITHER != 1)
+#error "EGUI_CONFIG_MONO1_DITHER must be 0 or 1."
+#endif
 #endif
 
 #if (EGUI_CONFIG_SCREEN_WIDTH <= 0) || (EGUI_CONFIG_SCREEN_HEIGHT <= 0)

@@ -21,6 +21,24 @@ typedef enum egui_display_rotation
 } egui_display_rotation_t;
 
 /**
+ * One native packed monochrome tile.
+ *
+ * The data is row-major with each row padded to a whole byte.  Bit 7 is the
+ * leftmost pixel.  Logical 1 is foreground/light and logical 0 is
+ * background/dark.  The data remains owned by the core until the matching
+ * completion notification.
+ */
+typedef struct egui_mono1_tile
+{
+    int16_t x;
+    int16_t y;
+    int16_t width;
+    int16_t height;
+    uint16_t stride_bytes;
+    const uint8_t *data;
+} egui_mono1_tile_t;
+
+/**
  * Display driver operations implemented by the port layer.
  * Each callback is optional unless otherwise noted.
  */
@@ -36,6 +54,9 @@ struct egui_display_driver_ops
      * In multi-buffer mode, asynchronous ports must notify PFB completion separately.
      */
     void (*draw_area)(egui_core_t *core, int16_t x, int16_t y, int16_t w, int16_t h, const egui_color_int_t *data);
+
+    /** Native MONO1 tile sink. Used instead of draw_area in depth-1 builds. */
+    void (*draw_area_mono1)(egui_core_t *core, const egui_mono1_tile_t *tile);
 
     /**
      * Wait until the most recent asynchronous `draw_area` call has finished.

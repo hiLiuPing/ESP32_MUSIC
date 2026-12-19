@@ -23,6 +23,19 @@ extern "C" {
 #define EGUI_CONFIG_COLOR_DEPTH 16
 #endif
 
+/*
+ * Native packed monochrome renderer.  Logical zero is dark/background and
+ * logical one is light/foreground.  Physical polarity and controller layout
+ * belong to the display driver.
+ */
+#ifndef EGUI_CONFIG_MONO1_BACKGROUND
+#define EGUI_CONFIG_MONO1_BACKGROUND 0
+#endif
+
+#ifndef EGUI_CONFIG_MONO1_DITHER
+#define EGUI_CONFIG_MONO1_DITHER 0
+#endif
+
 /**
  * Color options.
  * Default runtime value for RGB565 byte-swap on the primary display helpers.
@@ -77,7 +90,7 @@ extern "C" {
  */
 #ifndef EGUI_CONFIG_PFB_BUFFER_DECLARE
 #define EGUI_CONFIG_PFB_BUFFER_DECLARE(_name)                                                                                                                  \
-    static egui_color_int_t _name[EGUI_CONFIG_PFB_BUFFER_COUNT][EGUI_CONFIG_PFB_WIDTH * EGUI_CONFIG_PFB_HEIGHT] EGUI_CONFIG_PFB_BUFFER_SECTION_ATTR
+    static egui_pfb_storage_t _name[EGUI_CONFIG_PFB_BUFFER_COUNT][EGUI_PFB_BUFFER_SIZE(EGUI_CONFIG_PFB_WIDTH, EGUI_CONFIG_PFB_HEIGHT)] EGUI_CONFIG_PFB_BUFFER_SECTION_ATTR
 #endif
 
 /* Default-off logical PFB probe for perf/RAM experiments. */
@@ -479,7 +492,7 @@ extern "C" {
 #endif
 
 #ifndef EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565
-#define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 1
+#define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 (EGUI_CONFIG_COLOR_DEPTH != 1)
 #endif
 
 #ifndef EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_1
@@ -491,7 +504,7 @@ extern "C" {
 #endif
 
 #ifndef EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_4
-#define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_4 1
+#define EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_4 (EGUI_CONFIG_COLOR_DEPTH != 1)
 #endif
 
 #ifndef EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565_8

@@ -1,0 +1,67 @@
+# EmbeddedGUI MONO1 generated icon manifest
+format=IMAGE_MONO1_STENCIL
+width=64
+height=64
+stride_bytes=8
+count=61
+symbol=mono1_weather_100 data_fnv1a=16AE09DF
+symbol=mono1_weather_101 data_fnv1a=04A766E4
+symbol=mono1_weather_102 data_fnv1a=0C015E2C
+symbol=mono1_weather_103 data_fnv1a=77D78F4C
+symbol=mono1_weather_104 data_fnv1a=558BE79A
+symbol=mono1_weather_150 data_fnv1a=0500C315
+symbol=mono1_weather_153 data_fnv1a=7DEA7E97
+symbol=mono1_weather_154 data_fnv1a=D97FCD15
+symbol=mono1_weather_300 data_fnv1a=4710206F
+symbol=mono1_weather_301 data_fnv1a=E2377785
+symbol=mono1_weather_302 data_fnv1a=9944C435
+symbol=mono1_weather_303 data_fnv1a=795B1366
+symbol=mono1_weather_304 data_fnv1a=39D24D4F
+symbol=mono1_weather_305 data_fnv1a=4834D94F
+symbol=mono1_weather_306 data_fnv1a=8BD112CA
+symbol=mono1_weather_307 data_fnv1a=529A4A7B
+symbol=mono1_weather_308 data_fnv1a=B379A7F7
+symbol=mono1_weather_309 data_fnv1a=46F27360
+symbol=mono1_weather_310 data_fnv1a=81933BD9
+symbol=mono1_weather_311 data_fnv1a=EBC2BF2A
+symbol=mono1_weather_312 data_fnv1a=9A2FA7D8
+symbol=mono1_weather_313 data_fnv1a=30171083
+symbol=mono1_weather_314 data_fnv1a=5D14EE57
+symbol=mono1_weather_315 data_fnv1a=9E28EA78
+symbol=mono1_weather_316 data_fnv1a=080BE8F3
+symbol=mono1_weather_317 data_fnv1a=5AD790D1
+symbol=mono1_weather_318 data_fnv1a=E1578D3A
+symbol=mono1_weather_350 data_fnv1a=47921743
+symbol=mono1_weather_351 data_fnv1a=80C18F6D
+symbol=mono1_weather_399 data_fnv1a=CAE31F78
+symbol=mono1_weather_400 data_fnv1a=FE979A2B
+symbol=mono1_weather_401 data_fnv1a=6B373C1E
+symbol=mono1_weather_402 data_fnv1a=C37D5785
+symbol=mono1_weather_403 data_fnv1a=76EA4D5B
+symbol=mono1_weather_404 data_fnv1a=7A0D20AA
+symbol=mono1_weather_405 data_fnv1a=4DC86022
+symbol=mono1_weather_406 data_fnv1a=B9EA0B0F
+symbol=mono1_weather_407 data_fnv1a=A8B7E249
+symbol=mono1_weather_408 data_fnv1a=ABCC1BA9
+symbol=mono1_weather_409 data_fnv1a=4408F5B2
+symbol=mono1_weather_410 data_fnv1a=786F0FBF
+symbol=mono1_weather_456 data_fnv1a=DA357898
+symbol=mono1_weather_457 data_fnv1a=FC133521
+symbol=mono1_weather_499 data_fnv1a=2A12A809
+symbol=mono1_weather_500 data_fnv1a=32D5918C
+symbol=mono1_weather_501 data_fnv1a=BA453347
+symbol=mono1_weather_502 data_fnv1a=F27A5EFE
+symbol=mono1_weather_503 data_fnv1a=51D8D71B
+symbol=mono1_weather_504 data_fnv1a=151FAE1D
+symbol=mono1_weather_507 data_fnv1a=27F39756
+symbol=mono1_weather_508 data_fnv1a=CFDC734F
+symbol=mono1_weather_509 data_fnv1a=7E50FD9B
+symbol=mono1_weather_510 data_fnv1a=CB6FA7F5
+symbol=mono1_weather_511 data_fnv1a=AAE7921D
+symbol=mono1_weather_512 data_fnv1a=8174A708
+symbol=mono1_weather_513 data_fnv1a=2C8C1062
+symbol=mono1_weather_514 data_fnv1a=C2582BDD
+symbol=mono1_weather_515 data_fnv1a=5860B963
+symbol=mono1_weather_900 data_fnv1a=3B83F415
+symbol=mono1_weather_901 data_fnv1a=B82EDD9A
+symbol=mono1_weather_999 data_fnv1a=D87649EC

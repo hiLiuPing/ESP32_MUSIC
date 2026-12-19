@@ -8,6 +8,7 @@
 #include "app_egui_config.h"
 #include "gui/egui_port.h"
 #include "gui/ui_popups.h"
+#include "app_egui_config.h"
 
 namespace {
 constexpr size_t MAX_PAGES = 7;
@@ -140,8 +141,10 @@ bool switch_page(GuiPageDescriptor *target, bool record_history, int8_t directio
     Serial.printf("[GUI] page %s -> %s\n",
                   current_page == nullptr ? "none" : current_page->name,
                   target->name);
+#if !MONO1_SELFTEST_ENABLE
     ui_poetry_popup_dismiss();
     ui_system_popup_dismiss_immediate();
+#endif
 
     ensure_initialized(target);
     if (record_history && (current_page != nullptr) && (current_page->id != UiPage::Boot)) {
@@ -331,6 +334,11 @@ void gui_page_handle_key(const KeyEvent &event) {
     if ((current_page == nullptr) || (current_page->id == UiPage::Boot)) {
         return;
     }
+#if MONO1_SELFTEST_ENABLE
+    /* Keep the test case stable: ignore all key input during bring-up. */
+    (void)event;
+    return;
+#endif
 
     if (transition.active) {
         // Keep navigation responsive without interrupting the current slide.
@@ -418,7 +426,9 @@ void gui_page_update_status(const PlayerStatus &status) {
 }
 
 void gui_page_service() {
+#if !MONO1_SELFTEST_ENABLE
     ui_popups_service(gui_page_current());
+#endif
 
     if (transition.active &&
         !egui_animation_is_running(EGUI_ANIM_OF(&transition.animation))) {

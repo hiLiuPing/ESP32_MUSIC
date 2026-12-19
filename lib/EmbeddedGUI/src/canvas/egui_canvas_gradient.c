@@ -1,5 +1,7 @@
 #include "canvas/egui_canvas.h"
 #include "canvas/egui_canvas_gradient.h"
+
+#if EGUI_CONFIG_COLOR_DEPTH != 1
 #include "core/egui_api.h"
 #include "utils/egui_fixmath.h"
 #include "image/egui_image.h"
@@ -437,6 +439,8 @@ __EGUI_STATIC_INLINE__ egui_color_t gradient_color_at_pixel(const egui_gradient_
     return gradient_color_at(gradient, rel_x, rel_y, w, h);
 #endif
 }
+
+
 
 /* Unified single-stop gradient color: applies dithering when enabled. */
 /**
@@ -4265,3 +4269,5 @@ void egui_canvas_draw_image_gradient_overlay(egui_canvas_t *self, const egui_ima
     egui_canvas_draw_image_resize(self, img, x, y, w, h);
 #endif
 }
+
+#endif /* !MONO1 */

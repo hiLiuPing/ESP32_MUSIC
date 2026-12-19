@@ -10,6 +10,36 @@
 #include "core/egui_core_internal.h"
 #include "core/egui_trig_lut.h"
 
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+/*
+ * Keep the colour-only fast bodies compiling for source compatibility but
+ * give them private names.  The MONO1 translation unit supplies the public
+ * entry points and operates on packed bits.
+ */
+#define egui_canvas_fill_color_buffer                    egui_color_impl_fill_color_buffer
+#define egui_canvas_draw_point                          egui_color_impl_draw_point
+#define egui_canvas_draw_fillrect                       egui_color_impl_draw_fillrect
+#define egui_canvas_draw_circle_corner_fill             egui_color_impl_draw_circle_corner_fill
+#define egui_canvas_draw_circle_corner                  egui_color_impl_draw_circle_corner
+#define egui_canvas_draw_arc_corner_fill                egui_color_impl_draw_arc_corner_fill
+#define egui_canvas_draw_rectangle_fill                 egui_color_impl_draw_rectangle_fill
+#define egui_canvas_draw_rectangle                      egui_color_impl_draw_rectangle
+#define egui_canvas_draw_round_rectangle_fill           egui_color_impl_draw_round_rectangle_fill
+#define egui_canvas_draw_round_rectangle                egui_color_impl_draw_round_rectangle
+#define egui_canvas_draw_round_rectangle_corners_fill   egui_color_impl_draw_round_rectangle_corners_fill
+#define egui_canvas_draw_round_rectangle_corners        egui_color_impl_draw_round_rectangle_corners
+#define egui_canvas_draw_circle_fill_basic              egui_color_impl_draw_circle_fill_basic
+#define egui_canvas_draw_arc_fill_basic                 egui_color_impl_draw_arc_fill_basic
+#define egui_canvas_draw_circle_basic                   egui_color_impl_draw_circle_basic
+#define egui_canvas_draw_arc_corner                     egui_color_impl_draw_arc_corner
+#define egui_canvas_draw_arc_basic                      egui_color_impl_draw_arc_basic
+
+void egui_canvas_draw_circle_fill_basic(egui_canvas_t *self, egui_dim_t center_x, egui_dim_t center_y, egui_dim_t radius,
+                                        egui_color_t color, egui_alpha_t alpha);
+void egui_canvas_draw_circle_basic(egui_canvas_t *self, egui_dim_t center_x, egui_dim_t center_y, egui_dim_t radius,
+                                   egui_dim_t stroke_width, egui_color_t color, egui_alpha_t alpha);
+#endif
+
 /* Active canvas pointer 鈥?set by egui_init() or egui_display_set_active() */
 
 enum
@@ -4417,10 +4447,11 @@ egui_core_t *egui_canvas_get_core(const egui_canvas_t *self)
  * derive
  * the tile-local work area from the current base view.
  */
-void egui_canvas_init(egui_canvas_t *self, egui_core_t *core, egui_color_int_t *pfb, egui_region_t *region)
+void egui_canvas_init(egui_canvas_t *self, egui_core_t *core, egui_pfb_storage_t *pfb, egui_region_t *region)
 {
     self->core = core;
-    self->pfb = pfb;
+    self->storage = pfb;
+    self->pfb = (egui_color_int_t *)pfb;
     egui_region_copy(&self->pfb_region, region);
 
     self->alpha = EGUI_ALPHA_100;
