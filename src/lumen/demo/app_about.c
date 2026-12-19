@@ -4,14 +4,15 @@
 
 #include "apps.h"
 #include "lm_fonts.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 #include "lm_widgets.h"
 
-#define LOGO_H 23.f                  /* logisoso22 cap height */
-#define TAG_Y  (3.f + LOGO_H + 4.f)
-#define ROW0   (TAG_Y + 11.f)
-#define ROW_H (LM_APP_H > 100 ? 17.f : 11.f)
-#define STEP (LM_APP_H > 100 ? 18.f : 12.f)
+#define LOGO_H 28.f
+#define TAG_Y  (LM_UI_STATUS_H + LOGO_H + 4.f)
+#define ROW0   (TAG_Y + 14.f)
+#define ROW_H (LM_APP_H > 100 ? 26.f : 16.f)
+#define STEP (LM_APP_H > 100 ? 28.f : 18.f)
 #define NROWS 7
 
 typedef struct {
@@ -71,8 +72,9 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     lm_gfx_off_push(g, 0, -a->scroll.value);
     lm_font(g, LM_FONT_LOGO);
     /* caps-only wordmark: its visual height is the ascent, not ascent+descent */
-    float lw = (float)lm_text_w(g, "LUMEN"), lx = LM_APP_W / 2.f - lw / 2, fh = LOGO_H;
-    float ly = 3 - 20 * (1 - lm_curve(LM_CURVE_OVERSHOOT, (age - 0.1f) / 0.5f));
+    float lw = (float)lm_text_w(g, "LUMEN"), lx = LM_APP_W / 2.f - lw / 2;
+    float fh = (float)lm_font_h(g);
+    float ly = LM_UI_STATUS_H - 8 - 20 * (1 - lm_curve(LM_CURVE_OVERSHOOT, (age - 0.1f) / 0.5f));
     lm_text(g, lx, ly, "LUMEN");
     float ph = age - 0.8f;
     if (ph > 0) {
@@ -97,13 +99,16 @@ static void render(lm_page_t *p, lm_gfx_t *g)
         size_t n = (size_t)((float)strlen(v) * t);
         v[n] = 0;
         lm_font(g, LM_FONT_UI);
-        lm_text(g, 4, y, k);
-        lm_text_right(g, LM_APP_W - 7, y, v);
-        if (t < 1) lm_box(g, LM_APP_W - 6, y, 3, 7);
-        lm_dotted_hline(g, 4, y + 9, LM_APP_W - 11, 3);
+        lm_text(g, LM_UI_MARGIN_X, y, k);
+        lm_text_right(g, LM_APP_W - LM_UI_MARGIN_X, y, v);
+        if (t < 1) lm_box(g, LM_APP_W - LM_UI_MARGIN_X - 2, y, 3, (float)lm_font_h(g));
+        lm_dotted_hline(g, LM_UI_MARGIN_X, y + (float)lm_font_h(g) + 5,
+                        LM_APP_W - 2 * LM_UI_MARGIN_X, 4);
     }
     lm_gfx_off_pop(g);
-    lm_draw_scrollbar(g, LM_APP_W - 3, 2, LM_APP_H - 4, a->scroll.value, LM_APP_H, LM_APP_H + max_scroll());
+    lm_draw_scrollbar(g, LM_APP_W - LM_UI_SCROLLBAR_W - 2, 2,
+                      LM_APP_H - 4, a->scroll.value, LM_APP_H,
+                      LM_APP_H + max_scroll());
 }
 
 static const lm_spring_t *probe(lm_page_t *p, const char **label)

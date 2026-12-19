@@ -4,19 +4,12 @@
 #include <string.h>
 
 #include "lm_fonts.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 
-#if LM_APP_H > 100
-#define ROW_H 23
-#define VIS   6
-#else
-#define ROW_H 12
-#define TOP   13
-#define VIS   4
-#endif
-#ifndef TOP
-#define TOP 13
-#endif
+#define ROW_H LM_UI_ROW_H
+#define TOP   (LM_UI_TITLE_H + 4.f)
+#define VIS   ((int)LM_UI_VISIBLE_ROWS)
 
 static lm_menu_t *M(lm_page_t *p) { return (lm_menu_t *)p; }
 
@@ -39,7 +32,7 @@ static float label_w(lm_menu_t *m, int i)
 {
     lm_gfx_t *g = &m->base.ui->gfx;
     lm_font(g, LM_FONT_UI);
-    return (float)lm_text_w(g, m->items[i].label) + 9.f;
+    return (float)lm_text_w(g, m->items[i].label) + LM_UI_MARGIN_X;
 }
 
 static void counter_text(lm_menu_t *m, char *b) { snprintf(b, 8, "%d/%d", m->sel + 1, m->n); }
@@ -167,14 +160,18 @@ static void widget(lm_menu_t *m, lm_gfx_t *g, int i, float ry)
 {
     const lm_menu_item_t *it = &m->items[i];
     lm_menu_row_t *r = &m->row[i];
-    const float rx = LM_APP_W - 7;
+    const float rx = LM_APP_W - LM_UI_MARGIN_X;
     if (it->kind == LM_MI_TOGGLE) {
-        if (r->busy > 0) lm_draw_spinner(g, rx - 7, ry + 4.5f, 4.5f, m->base.age, 1.8f);
-        else lm_draw_toggle(g, rx - 15, ry + 1, r->sw.value, r->sw.vel);
+        const float w = LM_UI_CONTROL_H * 1.7f;
+        if (r->busy > 0) lm_draw_spinner(g, rx - w * 0.5f, ry + ROW_H * 0.5f,
+                                         LM_UI_CONTROL_H * 0.35f, m->base.age, 2.2f);
+        else lm_draw_toggle(g, rx - w, ry + (ROW_H - LM_UI_CONTROL_H) * 0.5f,
+                            r->sw.value, r->sw.vel);
     } else if (it->kind == LM_MI_OPTION || it->kind == LM_MI_SHEET) {
-        lm_roll_draw(&r->val, g, rx - (float)lm_roll_width(&r->val, g), ry + 1);
+        lm_roll_draw(&r->val, g, rx - (float)lm_roll_width(&r->val, g),
+                     ry + (ROW_H - (float)lm_font_h(g)) * 0.5f);
     } else if (it->kind == LM_MI_SUBMENU) {
-        lm_draw_chevron(g, rx - 2, ry + 5, true, 2);
+        lm_draw_chevron(g, rx - 3, ry + ROW_H * 0.5f, true, 3);
     }
 }
 
@@ -182,14 +179,16 @@ static void menu_render(lm_page_t *p, lm_gfx_t *g)
 {
     lm_menu_t *m = M(p);
     /* title bar */
-    lm_draw_chevron(g, 3, 5, false, 2);
-    lm_font(g, LM_FONT_UI);
-    lm_text(g, 10, 1, p->title);
-    lm_roll_draw(&m->counter, g, LM_APP_W - 3 - (float)lm_roll_width(&m->counter, g), 3);
-    lm_dotted_hline(g, 0, 11, LM_APP_W, 2);
+    lm_draw_chevron(g, LM_UI_MARGIN_X * 0.35f, LM_UI_TITLE_H * 0.5f, false, 3);
+    lm_font(g, LM_FONT_TITLE);
+    lm_text(g, LM_UI_MARGIN_X, 1, p->title);
+    lm_font(g, LM_FONT_TINY);
+    lm_roll_draw(&m->counter, g, LM_APP_W - LM_UI_MARGIN_X - (float)lm_roll_width(&m->counter, g),
+                 (LM_UI_TITLE_H - (float)lm_font_h(g)) * 0.5f);
+    lm_dotted_hline(g, 0, LM_UI_DIVIDER_Y, LM_APP_W, 3);
 
     float sc = m->scroll.value;
-    lm_gfx_clip_push(g, 0, 12, LM_APP_W, LM_APP_H - 12);
+    lm_gfx_clip_push(g, 0, LM_UI_TITLE_H, LM_APP_W, LM_APP_H - LM_UI_TITLE_H);
     for (int i = 0; i < m->n; i++) {
         float ry = TOP + ((float)i - sc) * ROW_H;
         if (ry < -ROW_H || ry > LM_APP_H) continue;
@@ -201,7 +200,8 @@ static void menu_render(lm_page_t *p, lm_gfx_t *g)
         lm_gfx_alpha(g, lm_clamp01(e * 1.3f));
         lm_gfx_off_push(g, dx, 0);
         lm_font(g, LM_FONT_UI);
-        lm_text(g, 6 + ind, ry + 1, m->items[i].label);
+        lm_text(g, LM_UI_MARGIN_X + ind, ry + (ROW_H - (float)lm_font_h(g)) * 0.5f,
+                m->items[i].label);
         widget(m, g, i, ry);
         lm_gfx_off_pop(g);
         lm_gfx_alpha(g, 1.f);
@@ -218,15 +218,16 @@ static void menu_render(lm_page_t *p, lm_gfx_t *g)
     lm_rbox(g, 2 + 1.5f * pr, ya + 0.5f * pr, lm_maxf(0, m->cur_w.value - 3 * pr), yb - ya - pr, 3);
     lm_gfx_mode(g, LM_SET);
     lm_gfx_clip_pop(g);
-    lm_draw_scrollbar(g, LM_APP_W - 3, 13, LM_APP_H - 14, sc, VIS, (float)m->n);
+    lm_draw_scrollbar(g, LM_APP_W - LM_UI_SCROLLBAR_W - 2, LM_UI_TITLE_H + 2,
+                      LM_APP_H - LM_UI_TITLE_H - 4, sc, VIS, (float)m->n);
 }
 
 void lm_menu_focus(lm_menu_t *m, float r[4])
 {
-    r[0] = 2;
+    r[0] = LM_UI_MARGIN_X * 0.5f;
     r[1] = TOP + (m->cur.value - m->scroll.value) * ROW_H;
     r[2] = label_w(m, m->sel);
-    r[3] = ROW_H - 1;
+    r[3] = ROW_H - LM_UI_ROW_GAP;
 }
 
 static void menu_focus(lm_page_t *p, float r[4]) { lm_menu_focus(M(p), r); }

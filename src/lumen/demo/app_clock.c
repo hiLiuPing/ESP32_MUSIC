@@ -3,6 +3,7 @@
 
 #include "apps.h"
 #include "lm_fonts.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 #include "lm_widgets.h"
 
@@ -94,7 +95,7 @@ static void update(lm_page_t *p, float dt)
 /* HH:MM (+ small trailing field), centred; returns x after the big part */
 static float big_time(lm_gfx_t *g, lm_roll_t *a, lm_roll_t *b, float y, float colon, float extra)
 {
-    float wa = (float)lm_roll_width(a, g), wb = (float)lm_roll_width(b, g), cw = 8;
+    float wa = (float)lm_roll_width(a, g), wb = (float)lm_roll_width(b, g), cw = 10;
     lm_font(g, LM_FONT_BIG);
     float bh = (float)lm_font_h(g);
     float x = LM_APP_W / 2.f - (wa + cw + wb + extra) / 2.f;
@@ -113,14 +114,14 @@ static void face_clock(clock_t_ *c, lm_gfx_t *g)
     lm_datetime_t n; lm_now(c->base.ui, &n);
     char date[16];
     snprintf(date, sizeof(date), "%s %02d %s", DAYS[n.wday % 7], n.day, MONTHS[(n.month + 11) % 12]);
-    lm_font(g, LM_FONT_TINY);
-    const float top = LM_APP_H > 100 ? (float)LM_APP_H * 0.18f : 3.f;
+    lm_font(g, LM_FONT_UI);
+    const float top = LM_APP_H > 100 ? LM_UI_STATUS_H + 5.f : 3.f;
     lm_text_center(g, LM_APP_W / 2.f, top, date);
     float frac = (float)n.ms / 1000.f;
     float colon = 0.25f + 0.75f * (0.5f + 0.5f * lm_cosf(frac * LM_TAU));
     lm_font(g, LM_FONT_MID);
     float extra = (float)lm_text_w(g, "00") + 3;
-    const float y = LM_APP_H > 100 ? (float)LM_APP_H * 0.32f : 13.f;
+    const float y = LM_APP_H > 100 ? LM_UI_STATUS_H + 34.f : 13.f;
     float ex = big_time(g, &c->hh, &c->mm, y, colon, extra);
     lm_font(g, LM_FONT_BIG);
     float bh = (float)lm_font_h(g);
@@ -129,7 +130,7 @@ static void face_clock(clock_t_ *c, lm_gfx_t *g)
     /* seconds ruler: passed ticks tall, the live one grows with overshoot */
     float sec = (float)n.sec + frac;
     const float x0 = LM_APP_W / 2.f - (LM_APP_W > 256 ? 115.f : 59.f);
-    const float ruler_y = LM_APP_H > 100 ? (float)LM_APP_H * 0.76f : 56.f;
+    const float ruler_y = LM_APP_H > 100 ? LM_APP_H - 39.f : 56.f;
     for (int i = 0; i < 60; i++) {
         float h;
         if (i < (int)sec) h = i % 5 ? 3.f : 5.f;
@@ -142,11 +143,11 @@ static void face_clock(clock_t_ *c, lm_gfx_t *g)
 
 static void face_stopwatch(clock_t_ *c, lm_gfx_t *g)
 {
-    lm_font(g, LM_FONT_TINY);
-    lm_text_center(g, LM_APP_W / 2.f, LM_APP_H > 100 ? (float)LM_APP_H * 0.2f : 3.f, "STOPWATCH");
+    lm_font(g, LM_FONT_TITLE);
+    lm_text_center(g, LM_APP_W / 2.f, LM_APP_H > 100 ? LM_UI_STATUS_H + 6.f : 3.f, "STOPWATCH");
     lm_font(g, LM_FONT_MID);
     float extra = (float)lm_text_w(g, "00") + 3;
-    const float y = LM_APP_H > 100 ? (float)LM_APP_H * 0.36f : 13.f;
+    const float y = LM_APP_H > 100 ? LM_UI_STATUS_H + 40.f : 13.f;
     float ex = big_time(g, &c->sw_m, &c->sw_s, y, 1.f, extra);
     char cs[4];
     two(cs, (int)((c->sw_t - (float)(int)c->sw_t) * 100.f));
@@ -155,12 +156,12 @@ static void face_stopwatch(clock_t_ *c, lm_gfx_t *g)
     lm_font(g, LM_FONT_MID);
     lm_text(g, ex + 3, y + bh - (float)lm_font_h(g), cs);
     const float cx = LM_APP_W / 2.f - 34;
-    const float cy = LM_APP_H > 100 ? (float)LM_APP_H * 0.72f : 51.5f;
+    const float cy = LM_APP_H > 100 ? LM_APP_H - 47.f : 51.5f;
     if (c->running) lm_disc(g, cx, cy, 2.2f + 0.6f * lm_sinf(c->base.age * 8));
     else lm_ring(g, cx, cy, 2.6f, 1.f);
     const char *hint = c->running ? "OK PAUSE" : c->sw_t > 0 ? "OK RESUME  DOWN RESET" : "OK START";
     lm_font(g, LM_FONT_TINY);
-    lm_text(g, cx + 6, (LM_APP_H > 100 ? (float)LM_APP_H * 0.82f : 49.f) - 2 * c->hint.value, hint);
+    lm_text(g, cx + 9, (LM_APP_H > 100 ? LM_APP_H - 27.f : 49.f) - 2 * c->hint.value, hint);
 }
 
 static void render(lm_page_t *p, lm_gfx_t *g)
@@ -169,9 +170,9 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     float off = -c->pager.value * LM_APP_W;
     lm_gfx_off_push(g, off, 0);      face_clock(c, g);     lm_gfx_off_pop(g);
     lm_gfx_off_push(g, off + LM_APP_W, 0); face_stopwatch(c, g); lm_gfx_off_pop(g);
-    const float dots_y = (float)LM_APP_H - 5.f;
+    const float dots_y = (float)LM_APP_H - 8.f;
     for (int i = 0; i < 2; i++) lm_pixel(g, LM_APP_W / 2.f - 3 + (float)i * 6, dots_y);
-    lm_rbox(g, LM_APP_W / 2.f - 3 + c->pager.value * 6 - 1.5f + 0.5f, dots_y - 1, 4, 3, 1);
+    lm_rbox(g, LM_APP_W / 2.f - 3 + c->pager.value * 6 - 2.f, dots_y - 2, 6, 5, 2);
 }
 
 static const lm_spring_t *probe(lm_page_t *p, const char **label)

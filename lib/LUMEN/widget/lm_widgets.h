@@ -50,7 +50,7 @@ static inline void lm_marquee_update(lm_marquee_t *m, float dt) { m->t += dt; }
 void lm_marquee_draw(lm_marquee_t *m, lm_gfx_t *g, float x, float y);
 
 /* ---- draw helpers ------------------------------------------------------ */
-/* switch 15x9; p 0..1 (springs may overshoot), vel in p-units/s for stretch */
+/* Large switch; p 0..1 (springs may overshoot), vel in p-units/s for stretch */
 void lm_draw_toggle(lm_gfx_t *g, float x, float y, float p, float vel);
 void lm_draw_spinner(lm_gfx_t *g, float cx, float cy, float r, float t, float thick);
 void lm_draw_scrollbar(lm_gfx_t *g, float x, float y, float h, float pos, float visible, float total);

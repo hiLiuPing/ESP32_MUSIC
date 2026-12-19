@@ -8,13 +8,16 @@
 #include "u8g2.h"
 
 #ifndef LM_FONT_UI
-#define LM_FONT_UI     u8g2_font_haxrcorp4089_tr   /* body text, ~7 px caps  */
+#define LM_FONT_UI     u8g2_font_logisoso16_tr     /* readable body text       */
+#endif
+#ifndef LM_FONT_TITLE
+#define LM_FONT_TITLE  u8g2_font_logisoso22_tr     /* page and selected titles */
 #endif
 #ifndef LM_FONT_TINY
-#define LM_FONT_TINY   u8g2_font_4x6_tr            /* status / labels        */
+#define LM_FONT_TINY   u8g2_font_5x7_tr            /* status / labels          */
 #endif
 #ifndef LM_FONT_MID
-#define LM_FONT_MID    u8g2_font_logisoso16_tr     /* values, percentages    */
+#define LM_FONT_MID    u8g2_font_logisoso22_tr     /* values, percentages      */
 #endif
 #ifndef LM_FONT_BIG
 #define LM_FONT_BIG    u8g2_font_logisoso28_tn     /* clock digits           */

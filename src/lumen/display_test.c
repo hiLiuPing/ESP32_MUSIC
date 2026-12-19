@@ -3,7 +3,10 @@
 #include <stdio.h>
 #include "demo/apps.h"
 #include "lm_fonts.h"
+#include "lm_icons.h"
 #include "lm_math.h"
+#include "lm_widgets.h"
+#include "lm_layout.h"
 
 typedef struct {
     lm_page_t base;
@@ -29,7 +32,7 @@ static bool key(lm_page_t *page, lm_event_t event)
     display_test_t *test = (display_test_t *)page;
     if ((event.key == LM_KEY_PREV || event.key == LM_KEY_NEXT) && lm_ev_step(event)) {
         const int direction = event.key == LM_KEY_PREV ? -1 : 1;
-        test->mode = (uint8_t)((test->mode + 3U + (uint8_t)direction) % 3U);
+        test->mode = (uint8_t)((test->mode + 4U + (uint8_t)direction) % 4U);
         lm_haptic(page->ui);
         return true;
     }
@@ -81,8 +84,35 @@ static void render(lm_page_t *page, lm_gfx_t *g)
     lm_text(g, 10, header > 20 ? 23 : 7, resolution);
 
     lm_font(g, LM_FONT_UI);
-    const char *mode = test->mode == 0 ? "HORIZONTAL" : test->mode == 1 ? "VERTICAL" : "BOTH AXES";
+    const char *mode = test->mode == 0 ? "HORIZONTAL" : test->mode == 1 ? "VERTICAL" :
+                       test->mode == 2 ? "BOTH AXES" : "UI SCALE";
     lm_text(g, 10, header + 5, mode);
+
+    if (test->mode == 3) {
+        /* Static calibration view for the 384x168 product typography and
+         * widget scale. It deliberately uses the same roles as the product. */
+        lm_font(g, LM_FONT_TINY);
+        lm_text(g, 10, area_y + 2, "TINY  STATUS  5x7");
+        lm_font(g, LM_FONT_UI);
+        lm_text(g, 10, area_y + 18, "UI BODY  Settings");
+        lm_font(g, LM_FONT_TITLE);
+        lm_text(g, 10, area_y + 38, "TITLE");
+        lm_font(g, LM_FONT_MID);
+        lm_text(g, 10, area_y + 66, "42%  12:34");
+        lm_font(g, LM_FONT_BIG);
+        lm_text(g, 10, area_y + 104, "88");
+        lm_icon_music(g, LM_W - 92, area_y + 28, LM_UI_ICON_SMALL, test->elapsed);
+        lm_icon_settings(g, LM_W - 48, area_y + 28, LM_UI_ICON_MAIN, test->elapsed);
+        lm_draw_toggle(g, LM_W - 100, area_y + 64, 1.f, 0);
+        lm_draw_chevron(g, LM_W - 64, area_y + 71, true, 3);
+        lm_draw_spinner(g, LM_W - 28, area_y + 71, 6, test->elapsed, 2);
+        lm_frame(g, 8, LM_H - 27, LM_W - 16, 18);
+        lm_font(g, LM_FONT_UI);
+        lm_text(g, 18, LM_H - 22, "ROW 31px   CONTROL 14px   MARGIN 12px");
+        lm_font(g, LM_FONT_TINY);
+        lm_text(g, 10, LM_H - 5, "UP/DOWN: MODE   OK: OPEN THEME");
+        return;
+    }
 
     /* Page lines and asymmetric corner markers expose row order, rotation,
      * and 8-pixel page-boundary errors on the physical panel. */

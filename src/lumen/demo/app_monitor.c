@@ -6,6 +6,7 @@
 
 #include "apps.h"
 #include "lm_fonts.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 #include "lm_widgets.h"
 
@@ -45,9 +46,9 @@ static void fmt(mon_t *m, char *b, float v)
 
 static float tab_x(lm_gfx_t *g, int i)
 {
-    lm_font(g, LM_FONT_TINY);
+    lm_font(g, LM_FONT_UI);
     float x = 3;
-    for (int j = 0; j < i; j++) x += (float)lm_text_w(g, TABS[j]) + 7;
+    for (int j = 0; j < i; j++) x += (float)lm_text_w(g, TABS[j]) + 12;
     return x;
 }
 
@@ -153,12 +154,12 @@ static void render(lm_page_t *p, lm_gfx_t *g)
 {
     mon_t *m = (mon_t *)p;
     for (int i = 0; i < NTAB; i++) { float x = tab_x(g, i); lm_text(g, x, 2, TABS[i]); }
-    lm_box(g, m->ul_x.value, 9, m->ul_w.value, 1);
+    lm_box(g, m->ul_x.value, LM_UI_TITLE_H - 4, m->ul_w.value, 2);
     float vx = LM_APP_W - 3 - (float)lm_roll_width(&m->value, g);
     lm_roll_draw(&m->value, g, vx, 1);
 
-    const float gy0 = LM_APP_H > 100 ? 30.f : 20.f;
-    const float gh = LM_APP_H > 100 ? (float)LM_APP_H - 48.f : 42.f;
+    const float gy0 = LM_APP_H > 100 ? LM_UI_TITLE_H + 12.f : 20.f;
+    const float gh = LM_APP_H > 100 ? (float)LM_APP_H - 64.f : 42.f;
     for (int f = 1; f <= 3; f++)
         lm_dotted_hline(g, (float)((int)(m->t * 8) % 4), gy0 + gh * (1 - 0.25f * (float)f), LM_APP_W, 4);
     float rv = lm_tween_value(&m->reveal);
@@ -184,17 +185,17 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     for (int i = 0; i < NP - 1; i++) lm_line(g, xs[i], ys[i], xs[i + 1], ys[i + 1]);
     lm_hline(g, 0, gy0 + gh, LM_APP_W);
     float hx = xs[NP - 1] - 1, hy = ys[NP - 1];
-    lm_gfx_mode(g, LM_CLEAR); lm_disc(g, hx, hy, 2.3f);
-    lm_gfx_mode(g, LM_SET);   lm_ring(g, hx, hy, 2.3f, 1);
+    lm_gfx_mode(g, LM_CLEAR); lm_disc(g, hx, hy, 3.f);
+    lm_gfx_mode(g, LM_SET);   lm_ring(g, hx, hy, 3.f, 1.2f);
     lm_gfx_clip_pop(g);
     float b = m->badge.value;
     if (b > 0.02f) {
-        const float bw = 34;
+        const float bw = 60;
         float by = lm_lerpf(gy0 - 12, gy0 + 3, b);
-        lm_rbox(g, LM_APP_W / 2.f - bw / 2, by, bw, 9, 3);
+        lm_rbox(g, LM_APP_W / 2.f - bw / 2, by, bw, 16, 4);
         lm_gfx_mode(g, LM_CLEAR);
         lm_font(g, LM_FONT_TINY);
-        lm_text_center(g, LM_APP_W / 2.f + 0.5f, by + 2, "PAUSED");
+        lm_text_center(g, LM_APP_W / 2.f + 0.5f, by + 4, "PAUSED");
         lm_gfx_mode(g, LM_SET);
     }
 }

@@ -4,6 +4,7 @@
 
 #include "apps.h"
 #include "lm_fonts.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 
 /* The choreography below is authored on a 3.35 s timeline; APP_BOOT_SPEED
@@ -52,7 +53,7 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     int widths[5], total = 0;
     for (int i = 0; i < 5; i++) { widths[i] = lm_char_w(g, WORD[i]); total += widths[i]; }
     float x = LM_APP_W / 2.f - (float)total / 2.f;
-    const float base_y = 11;
+    const float base_y = LM_UI_STATUS_H + 10;
     char s[2] = {0, 0};
     for (int i = 0; i < 5; i++) {
         /* thrown from below-centre along a quadratic Bezier that crests
@@ -93,11 +94,12 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     }
     float lp = lm_clamp01((t - 2.25f) / 0.85f);
     if (lp > 0) {
-        const float bw = 40, bx = LM_APP_W / 2.f - bw / 2.f;
+        const float bw = LM_APP_W > 256 ? 96.f : 40.f, bx = LM_APP_W / 2.f - bw / 2.f;
         float e = lp < .5f ? 4 * lp * lp * lp : 1 - (-2 * lp + 2) * (-2 * lp + 2) * (-2 * lp + 2) / 2;
-        lm_rframe(g, bx, 56, bw, 4, 2);
-        lm_hline(g, bx + 1, 57, (bw - 2) * e);
-        lm_hline(g, bx + 1, 58, (bw - 2) * e);
+        const float by = LM_APP_H - 28.f;
+        lm_rframe(g, bx, by, bw, 6, 3);
+        lm_hline(g, bx + 2, by + 2, (bw - 4) * e);
+        lm_hline(g, bx + 2, by + 3, (bw - 4) * e);
     }
 }
 

@@ -9,14 +9,15 @@
 #include "apps.h"
 #include "lm_fonts.h"
 #include "lm_icons.h"
+#include "lm_layout.h"
 #include "lm_math.h"
 
 #define N       5
-#define CY      29.f
-#define SPACING 40.f
-#define BIG     26.f
-#define SMALL   15.f
-#define DOT_GAP 6.f
+#define CY      (LM_UI_STATUS_H + 41.f)
+#define SPACING (LM_APP_W > 256 ? 66.f : 42.f)
+#define BIG     LM_UI_ICON_MAIN
+#define SMALL   LM_UI_ICON_SMALL
+#define DOT_GAP (LM_APP_W > 256 ? 9.f : 6.f)
 
 typedef struct { const char *label; lm_icon_fn icon; lm_page_t *(*open)(void); } item_t;
 
@@ -142,7 +143,7 @@ static void render(lm_page_t *p, lm_gfx_t *g)
 {
     home_t *h = (home_t *)p;
     float sb = intro(h, 0.05f, 0.4f, LM_CURVE_DECEL);
-    lm_gfx_off_push(g, 0, -9.f * (1 - sb));
+    lm_gfx_off_push(g, 0, -LM_UI_STATUS_H * 0.75f * (1 - sb));
     app_status_bar(p->ui, g, 0);
     lm_gfx_off_pop(g);
 
@@ -176,13 +177,15 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     /* labels ride the trailing `label` system and cross-dissolve */
     float lp = h->label.value, le = intro(h, 0.3f, 0.45f, LM_CURVE_DECEL);
     lm_font(g, LM_FONT_UI);
-    lm_gfx_clip_push(g, 8, 46, LM_APP_W - 16, 10);
+    lm_gfx_clip_push(g, LM_UI_MARGIN_X, CY + BIG * 0.9f,
+                     LM_APP_W - 2 * LM_UI_MARGIN_X, 20);
     for (int i = 0; i < N; i++) {
         float d = (float)i - lp;
         float lvl = lm_clamp01(1 - lm_absf(d) * 1.25f) * le;
         if (lm_absf(d) > 1.2f || lvl <= 0) continue;
         lm_gfx_alpha(g, lvl);
-        lm_text_center(g, LM_APP_W / 2.f + d * 58, 47 + (1 - le) * 6, ITEMS[i].label);
+        lm_text_center(g, LM_APP_W / 2.f + d * (SPACING - 8.f),
+                       CY + BIG * 0.9f + (1 - le) * 6, ITEMS[i].label);
     }
     lm_gfx_alpha(g, 1);
     lm_gfx_clip_pop(g);
@@ -190,10 +193,10 @@ static void render(lm_page_t *p, lm_gfx_t *g)
     float de = intro(h, 0.45f, 0.4f, LM_CURVE_DECEL);
     if (de > 0) {
         float x0 = LM_APP_W / 2.f - (N - 1) * DOT_GAP / 2;
-        for (int i = 0; i < N; i++) lm_pixel(g, x0 + (float)i * DOT_GAP, 59);
+        for (int i = 0; i < N; i++) lm_pixel(g, x0 + (float)i * DOT_GAP, LM_APP_H - 26);
         float a = lm_minf(h->lead.value, h->trail.value), b = lm_maxf(h->lead.value, h->trail.value);
         float xa = x0 + a * DOT_GAP - 2, xb = x0 + b * DOT_GAP + 2;
-        lm_rbox(g, xa + 0.5f, 58, lm_maxf(4, xb - xa), 3, 1);
+        lm_rbox(g, xa + 0.5f, LM_APP_H - 27, lm_maxf(6, xb - xa), 5, 2);
     }
 }
 
