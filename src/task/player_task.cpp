@@ -404,7 +404,7 @@ void post_track_feedback(bool enabled, const char *action,
 void post_volume_feedback(bool enabled, int16_t delta) {
     if (!enabled) return;
     char text[48] = {};
-    const char *action = delta > 0 ? "音量加" : delta < 0 ? "音量减" : "音量";
+    const char *action = delta > 0 ? "VOLUME UP" : delta < 0 ? "VOLUME DOWN" : "VOLUME";
     std::snprintf(text, sizeof(text), "%s %u/%u", action,
                   static_cast<unsigned>(status.volume),
                   static_cast<unsigned>(PLAYER_VOLUME_MAX));
@@ -899,7 +899,7 @@ void set_no_playable_tracks() {
     status.error = PlayerError::NoPlayableTracks;
     clear_spectrum();
     Serial.println("[PLAYER] no playable tracks after one library pass");
-    post_music_feedback(true, "没有可播放歌曲");
+    post_music_feedback(true, "NO PLAYABLE TRACKS");
     publish(true);
 }
 
@@ -924,7 +924,7 @@ bool start_track_with_fallback(uint16_t index, int direction = 1,
                 last_start_skipped = true;
                 if (!skip_feedback_posted_in_pass) {
                     skip_feedback_posted_in_pass = true;
-                    post_music_feedback(true, "已跳过无法播放的文件");
+                    post_music_feedback(true, "SKIPPED UNPLAYABLE FILE");
                 }
             }
             return true;
@@ -1150,12 +1150,12 @@ void handle_command(const PlayerCommand &command) {
             if (command.show_feedback) {
                 if (succeeded && !last_start_skipped) {
                     post_music_feedback(true, status.state == PlayerState::Paused
-                                                  ? "暂停" : "播放");
+                                                  ? "PAUSED" : "PLAYING");
                 } else if (status.track_count == 0) {
-                    post_music_feedback(true, "没有可播放歌曲");
+                    post_music_feedback(true, "NO PLAYABLE TRACKS");
                 } else if (status.error == PlayerError::None) {
                     post_music_feedback(true, status.state == PlayerState::Playing
-                                                  ? "暂停失败" : "播放失败");
+                                                  ? "PAUSE FAILED" : "PLAY FAILED");
                 }
             }
             break;
@@ -1179,9 +1179,9 @@ void handle_command(const PlayerCommand &command) {
                 succeeded = true;
             }
             if (command.show_feedback) {
-                if (succeeded && !last_start_skipped) post_music_feedback(true, "播放");
-                else if (status.track_count == 0) post_music_feedback(true, "没有可播放歌曲");
-                else if (status.error == PlayerError::None) post_music_feedback(true, "播放失败");
+                if (succeeded && !last_start_skipped) post_music_feedback(true, "PLAYING");
+                else if (status.track_count == 0) post_music_feedback(true, "NO PLAYABLE TRACKS");
+                else if (status.error == PlayerError::None) post_music_feedback(true, "PLAY FAILED");
             }
             break;
         }
@@ -1195,7 +1195,7 @@ void handle_command(const PlayerCommand &command) {
                 succeeded = true;
             }
             if (command.show_feedback) {
-                post_music_feedback(true, succeeded ? "暂停" : "暂停失败");
+                post_music_feedback(true, succeeded ? "PAUSED" : "PAUSE FAILED");
             }
             break;
         }
@@ -1206,10 +1206,10 @@ void handle_command(const PlayerCommand &command) {
                 move_track(-1, true, false, false, &target_index);
             if (command.show_feedback) {
                 if (succeeded && !last_start_skipped) {
-                    post_track_feedback(true, "上一曲", target_index);
+                    post_track_feedback(true, "PREVIOUS", target_index);
                 }
-                else if (status.track_count == 0) post_music_feedback(true, "没有可播放歌曲");
-                else if (status.error == PlayerError::None) post_music_feedback(true, "上一曲失败");
+                else if (status.track_count == 0) post_music_feedback(true, "NO PLAYABLE TRACKS");
+                else if (status.error == PlayerError::None) post_music_feedback(true, "PREVIOUS FAILED");
             }
             break;
         }
@@ -1220,10 +1220,10 @@ void handle_command(const PlayerCommand &command) {
                 move_track(1, true, false, false, &target_index);
             if (command.show_feedback) {
                 if (succeeded && !last_start_skipped) {
-                    post_track_feedback(true, "下一曲", target_index);
+                    post_track_feedback(true, "NEXT", target_index);
                 }
-                else if (status.track_count == 0) post_music_feedback(true, "没有可播放歌曲");
-                else if (status.error == PlayerError::None) post_music_feedback(true, "下一曲失败");
+                else if (status.track_count == 0) post_music_feedback(true, "NO PLAYABLE TRACKS");
+                else if (status.error == PlayerError::None) post_music_feedback(true, "NEXT FAILED");
             }
             break;
         }

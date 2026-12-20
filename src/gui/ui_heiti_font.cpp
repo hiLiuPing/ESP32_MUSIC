@@ -8,6 +8,7 @@
 
 #include "bsp/bsp_littlefs.h"
 #include "resource/egui_resource.h"
+#include "app_egui_config.h"
 
 namespace {
 constexpr uint16_t MAX_CMAP = 128U;
@@ -446,6 +447,7 @@ FontContext *select_context(uint8_t size) {
 const egui_font_t *fallback_for(const FontContext &ctx) {
     return ctx.requested_size >= 20U ? EGUI_FONT_OF(&egui_res_font_montserrat_20_4) :
            ctx.requested_size >= 18U ? EGUI_FONT_OF(&egui_res_font_montserrat_18_4) :
+           ctx.requested_size <= 12U ? EGUI_FONT_OF(&egui_res_font_montserrat_12_4) :
                                        EGUI_FONT_OF(&egui_res_font_montserrat_16_4);
 }
 
@@ -853,21 +855,31 @@ int cached_font_size(const egui_font_t *font, const void *string, uint8_t multi,
 
 const egui_font_t *ui_heiti_font_get(uint8_t size) {
     FontContext *ctx = select_context(size);
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    ctx->requested_size = size;
+    return fallback_for(*ctx);
+#else
     if (ctx->base.api == nullptr) {
         for (FontContext &item : contexts) { item.base.res = &item; item.base.api = &api; }
     }
     (void)open_context(*ctx);
     return &ctx->base;
+#endif
 }
 
 const egui_font_t *ui_heiti_font_get_cached(uint8_t size) {
     FontContext *ctx = select_context(size);
+#if EGUI_CONFIG_COLOR_DEPTH == 1
+    ctx->requested_size = size;
+    return fallback_for(*ctx);
+#else
     if (ctx->cached_base.api == nullptr) {
         ctx->cached_base.res = ctx;
         ctx->cached_base.api = &cached_api;
     }
     (void)open_context(*ctx);
     return &ctx->cached_base;
+#endif
 }
 
 bool ui_heiti_font_is_ready(uint8_t size) {

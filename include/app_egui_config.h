@@ -3,14 +3,16 @@
 
 #define EGUI_CONFIG_SCREEN_WIDTH 384
 #define EGUI_CONFIG_SCREEN_HEIGHT 168
+#ifndef WEATHER_SYNC_TASK_ENABLE
+#define WEATHER_SYNC_TASK_ENABLE 0
+#endif
 #if EGUI_CONFIG_COLOR_DEPTH == 1
 /*
- * Temporary MONO1 test mode: boot into the Spring test menu with the three
+ * Optional MONO1 test mode: boot into the Spring test menu with the three
  * board keys enabled; player/network/background tasks stay disabled.
- * Set to 0 once heiti_1_*.bin has been uploaded with uploadfs.
  */
 #ifndef MONO1_SELFTEST_ENABLE
-#define MONO1_SELFTEST_ENABLE 1
+#define MONO1_SELFTEST_ENABLE 0
 #endif
 #define EGUI_CONFIG_MONO1_BACKGROUND 1
 #define EGUI_CONFIG_MONO1_DITHER 1
@@ -38,10 +40,10 @@
 #endif
 
 #define EGUI_CONFIG_PFB_WIDTH EGUI_CONFIG_SCREEN_WIDTH
-#if MONO1_SELFTEST_ENABLE
+#if EGUI_CONFIG_COLOR_DEPTH == 1
 /*
- * The render stress page draws full-screen scenes. A full-frame PFB renders
- * each scene once instead of replaying every primitive for each 8-line tile.
+ * MONO1 panel refreshes are submitted as complete frames. Give EmbeddedGUI
+ * one full-screen PFB so every refresh is rendered and transferred as a frame.
  */
 #define EGUI_CONFIG_PFB_HEIGHT EGUI_CONFIG_SCREEN_HEIGHT
 #else
@@ -85,7 +87,7 @@
 #define EGUI_CONFIG_FUNCTION_FONT_TRANSFORM_FAST_DRAW 0
 
 #define EGUI_CONFIG_DEBUG_LOG_LEVEL 0
-#define EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW MONO1_SELFTEST_ENABLE
+#define EGUI_CONFIG_DEBUG_PERF_MONITOR_SHOW 0
 #define EGUI_CONFIG_DEBUG_MONITOR_REFR_PERIOD 250U
 #define EGUI_CONFIG_DEBUG_MEM_MONITOR_SHOW 0
 

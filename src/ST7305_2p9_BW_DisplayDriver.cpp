@@ -185,24 +185,9 @@ void ST7305_2p9_BW_DisplayDriver::writePoint(uint x, uint y, uint16_t data) {
 }
 
 void ST7305_2p9_BW_DisplayDriver::display() {
-    if (pending_region_valid) {
-        const int32_t area = static_cast<int32_t>(pending_width) * pending_height;
-        const int32_t screen_area = static_cast<int32_t>(384) * 168;
-        const bool use_partial = area * 100 < screen_area * 60;
-        if (use_partial) {
-            displayPartial(pending_x, pending_y, pending_width, pending_height);
-        } else {
-            address();
-            digitalWrite(DC_PIN, HIGH);
-            digitalWrite(CS_PIN, LOW);
-            transfer_busy = true;
-            spiRef.writeBytes(display_buffer, DISPLAY_BUFFER_LENGTH);
-            digitalWrite(CS_PIN, HIGH);
-            transfer_busy = false;
-        }
-        pending_region_valid = false;
-        return;
-    }
+    // Always submit the complete shadow framebuffer. Partial ST7305 windows
+    // have produced uneven visible updates during animated UI redraws.
+    pending_region_valid = false;
     address();
     digitalWrite(DC_PIN, HIGH);
     digitalWrite(CS_PIN, LOW);

@@ -141,11 +141,11 @@ String html_escape(const String &value) {
 }
 
 void handle_root() {
-    String html = F("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+    String html = F("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>DuduClock 配网</title><style>"
+                    "<title>DuduClock Setup</title><style>"
                     "*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f5f7fb;"
-                    "font-family:Arial,'Microsoft YaHei',sans-serif;color:#202124;padding:24px 14px}"
+                    "font-family:Arial,sans-serif;color:#202124;padding:24px 14px}"
                     ".card{width:min(560px,100%);margin:0 auto;background:#fff;border-radius:14px;"
                     "padding:24px;box-shadow:0 8px 30px rgba(0,0,0,.10)}h1{text-align:center;"
                     "font-size:25px;margin:0 0 8px}p{color:#6b7280;text-align:center;margin:0 0 22px;"
@@ -156,23 +156,23 @@ void handle_root() {
                     "button{width:100%;height:46px;border:0;border-radius:8px;background:#2563eb;"
                     "color:#fff;font-size:16px;font-weight:600;margin-top:12px}"
                     "button:active{background:#1d4ed8}.required{color:#dc2626}"
-                    "</style></head><body><main class='card'><h1>DuduClock 配网</h1>"
-                    "<p>配置 WiFi 和城市后，设备会自动完成对时并获取天气。</p>"
+                    "</style></head><body><main class='card'><h1>DuduClock Setup</h1>"
+                    "<p>Enter your Wi-Fi and city details to set the clock and get weather updates.</p>"
                     "<form method='post' action='/configwifi' accept-charset='UTF-8' onsubmit='return validateForm()'>"
-                    "<div class='field'><label for='ssid'>WiFi 名称 <span class='required'>*</span></label>"
+                    "<div class='field'><label for='ssid'>Wi-Fi Network <span class='required'>*</span></label>"
                     "<select name='ssid' id='ssid' required>");
     html += scan_options;
-    html += F("</select></div><div class='field'><label for='pass'>WiFi 密码 <span class='required'>*</span></label>"
-               "<input name='pass' id='pass' type='password' placeholder='请输入 WiFi 密码' required>"
-               "</div><div class='field'><label for='city'>城市名称 <span class='required'>*</span></label>"
-               "<input name='city' id='city' placeholder='例如：江阴' required><div class='hint'>无需填写“市/区/县”</div>"
-               "</div><div class='field'><label for='adm'>上级行政区划</label>"
-               "<input name='adm' id='adm' placeholder='用于区分重名城市，可不填'></div>"
-               "<button type='submit'>保存并开始对时</button></form></main>"
+    html += F("</select></div><div class='field'><label for='pass'>Wi-Fi Password <span class='required'>*</span></label>"
+               "<input name='pass' id='pass' type='password' placeholder='Enter Wi-Fi password' required>"
+               "</div><div class='field'><label for='city'>City <span class='required'>*</span></label>"
+               "<input name='city' id='city' placeholder='For example: Shanghai' required>"
+               "</div><div class='field'><label for='adm'>State or Region (optional)</label>"
+               "<input name='adm' id='adm' placeholder='Helps distinguish cities with the same name'></div>"
+               "<button type='submit'>Save and Set Clock</button></form></main>"
                "<script>function validateForm(){var s=document.getElementById('ssid').value;"
                "var p=document.getElementById('pass').value.trim();var c=document.getElementById('city').value.trim();"
-               "if(!s){alert('请选择要连接的 WiFi');return false}if(!p){alert('请输入 WiFi 密码');return false}"
-               "if(!c){alert('请输入城市名称');return false}return true}</script></body></html>");
+               "if(!s){alert('Select a Wi-Fi network');return false}if(!p){alert('Enter the Wi-Fi password');return false}"
+               "if(!c){alert('Enter a city');return false}return true}</script></body></html>");
     server.send(200, "text/html", html);
 }
 

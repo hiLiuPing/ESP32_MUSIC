@@ -1929,71 +1929,16 @@ static egui_dim_t ui_HomePage_measure_text(const egui_font_t *font,
 
 static uint8_t ui_HomePage_warm_date_font(void)
 {
-    static const char date_markers[] = "\346\234\210\346\227\245";
-
-    if (s_home_heiti_16 == NULL)
-    {
-        s_home_heiti_16 = ui_heiti_font_get_16();
-    }
-    return ui_heiti_font_warm_text(16U, date_markers) ? 1U : 0U;
+    return 1U;
 }
 
 static void ui_HomePage_update_date_layout(void)
 {
-    static const char month_marker[] = "\346\234\210";
-    static const char day_marker[] = "\346\227\245";
-    const egui_font_t *number_font = EGUI_FONT_OF(&egui_res_font_montserrat_16_4);
     const char *text = s_home_render_status.date_text;
-    const char *month_pos;
-    const char *day_pos;
-    size_t month_len;
-    size_t day_len;
-
-    if ((strcmp(s_home_date_layout.source, text) == 0) &&
-        (s_home_date_layout.heiti_ready == s_home_heiti_16_ready) &&
-        (s_home_date_layout.heiti_font == s_home_heiti_16))
-    {
-        return;
-    }
-
     memset(&s_home_date_layout, 0, sizeof(s_home_date_layout));
     (void)snprintf(s_home_date_layout.source, sizeof(s_home_date_layout.source), "%s", text);
-    s_home_date_layout.heiti_ready = s_home_heiti_16_ready;
-    s_home_date_layout.heiti_font = s_home_heiti_16;
-    month_pos = strstr(text, month_marker);
-    day_pos = (month_pos != NULL) ? strstr(month_pos + sizeof(month_marker) - 1U, day_marker) : NULL;
-    month_len = (month_pos != NULL) ? (size_t)(month_pos - text) : 0U;
-    day_len = ((month_pos != NULL) && (day_pos != NULL)) ?
-                  (size_t)(day_pos - (month_pos + sizeof(month_marker) - 1U)) :
-                  0U;
-    if ((month_len == 0U) || (month_len >= sizeof(s_home_date_layout.month_text)) ||
-        (day_len == 0U) || (day_len >= sizeof(s_home_date_layout.day_text)) ||
-        (day_pos == NULL) || (day_pos[sizeof(day_marker) - 1U] != '\0'))
-    {
-        return;
-    }
-    for (size_t i = 0U; i < month_len; ++i)
-    {
-        if ((text[i] < '0') || (text[i] > '9')) return;
-    }
-    for (size_t i = 0U; i < day_len; ++i)
-    {
-        const char ch = month_pos[sizeof(month_marker) - 1U + i];
-        if ((ch < '0') || (ch > '9')) return;
-    }
-
-    memcpy(s_home_date_layout.month_text, text, month_len);
-    memcpy(s_home_date_layout.day_text, month_pos + sizeof(month_marker) - 1U, day_len);
+    (void)snprintf(s_home_date_layout.ascii_text, sizeof(s_home_date_layout.ascii_text), "%s", text);
     s_home_date_layout.valid = 1U;
-    if (s_home_heiti_16_ready == 0U)
-    {
-        (void)snprintf(s_home_date_layout.ascii_text, sizeof(s_home_date_layout.ascii_text),
-                       "%s/%s", s_home_date_layout.month_text, s_home_date_layout.day_text);
-        return;
-    }
-    s_home_date_layout.month_width = ui_HomePage_measure_text(number_font, s_home_date_layout.month_text);
-    s_home_date_layout.month_marker_width = ui_HomePage_measure_text(s_home_heiti_16, month_marker);
-    s_home_date_layout.day_width = ui_HomePage_measure_text(number_font, s_home_date_layout.day_text);
 }
 
 static void ui_HomePage_draw_date_text(egui_canvas_t *canvas,
@@ -2004,32 +1949,8 @@ static void ui_HomePage_draw_date_text(egui_canvas_t *canvas,
                                        egui_dim_t y,
                                        uint32_t rgb)
 {
-    static const char month_marker[] = "\346\234\210";
-    static const char day_marker[] = "\346\227\245";
-    egui_dim_t pen_x = x;
-
-    if ((number_font == NULL) || (heiti_font == NULL) || (text == NULL) ||
-        (s_home_date_layout.valid == 0U) ||
-        (strcmp(s_home_date_layout.source, text) != 0))
-    {
-        ui_HomePage_draw_raw_text(canvas, heiti_font, text, x, y, rgb);
-        return;
-    }
-
-    if (s_home_heiti_16_ready == 0U)
-    {
-        ui_HomePage_draw_raw_text(canvas, number_font, s_home_date_layout.ascii_text, x, y, rgb);
-        return;
-    }
-
-    ui_HomePage_draw_raw_text(canvas, number_font, s_home_date_layout.month_text, pen_x, y, rgb);
-    pen_x += s_home_date_layout.month_width;
-    ui_HomePage_draw_raw_text(canvas, heiti_font, month_marker, pen_x, y, rgb);
-    pen_x += s_home_date_layout.month_marker_width;
-    pen_x += 2;
-    ui_HomePage_draw_raw_text(canvas, number_font, s_home_date_layout.day_text, pen_x, y, rgb);
-    pen_x += s_home_date_layout.day_width;
-    ui_HomePage_draw_raw_text(canvas, heiti_font, day_marker, pen_x, y, rgb);
+    (void)heiti_font;
+    ui_HomePage_draw_raw_text(canvas, number_font, text, x, y, rgb);
 }
 
 static uint8_t ui_HomePage_canvas_intersects(egui_canvas_t *canvas,
@@ -2156,7 +2077,6 @@ static void ui_HomePage_draw_top_status(egui_canvas_t *canvas,
 {
     const egui_font_t *small_font = EGUI_FONT_OF(&egui_res_font_montserrat_16_4);
     const egui_font_t *carousel_font = EGUI_FONT_OF(&egui_res_font_montserrat_12_4);
-    const egui_font_t *heiti_font_16;
 #if EGUI_CONFIG_FUNCTION_IMAGE_FORMAT_RGB565 || EGUI_CONFIG_COLOR_DEPTH == 1
     const egui_image_std_t *weather_icon;
 #endif
@@ -2168,14 +2088,8 @@ static void ui_HomePage_draw_top_status(egui_canvas_t *canvas,
         return;
     }
 
-    if (s_home_heiti_16 == NULL)
-    {
-        s_home_heiti_16 = ui_heiti_font_get_16();
-    }
-    heiti_font_16 = (s_home_heiti_16 != NULL) ? s_home_heiti_16 : small_font;
-
     ui_draw_text(canvas, EGUI_FONT_OF(&egui_res_font_montserrat_30_4), status->time_text, 8, 1, 88, 32, EGUI_ALIGN_LEFT | EGUI_ALIGN_VCENTER, top_text_rgb);
-    ui_HomePage_draw_date_text(canvas, small_font, heiti_font_16, status->date_text, 104, 7, top_text_rgb);
+    ui_HomePage_draw_date_text(canvas, small_font, small_font, status->date_text, 104, 7, top_text_rgb);
 
     switch (s_home_top_carousel_index)
     {

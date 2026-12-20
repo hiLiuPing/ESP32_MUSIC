@@ -111,12 +111,12 @@ void task_system_init() {
     require_task(xTaskCreate(file_manager_task, "FileManager", 12288, nullptr, 1,
                              &FileManagerTaskHandle),
                  "FileManager");
-#if !HOME_DEMO_ENABLE
+#if !HOME_DEMO_ENABLE && WEATHER_SYNC_TASK_ENABLE
     require_task(xTaskCreate(weather_sync_task, "WeatherSync", 12288, nullptr, 1,
                              &WeatherSyncTaskHandle),
                  "WeatherSync");
 #else
-    Serial.println("[HomeDemo] weather synchronization disabled");
+    Serial.println("[BOOT] weather synchronization task disabled");
 #endif
 #endif /* MONO1_SELFTEST_ENABLE */
     Serial.printf("[MEM] after tasks internal_free=%lu internal_largest=%lu\n",
@@ -137,7 +137,7 @@ bool task_post_player_command(PlayerCommandType type, int16_t value,
     if (!posted) {
         Serial.println("[PLAYER] command queue full");
         if (show_feedback) {
-            (void)system_notify_post(SystemNotifyType::Music, "操作失败");
+            (void)system_notify_post(SystemNotifyType::Music, "COMMAND FAILED");
         }
     }
     return posted;

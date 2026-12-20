@@ -103,7 +103,7 @@ void format_snapshot(AppDataSnapshot *snapshot) {
     if (snapshot->time.valid) {
         std::snprintf(snapshot->time_text, sizeof(snapshot->time_text), "%02u:%02u",
                       snapshot->time.hour, snapshot->time.minute);
-        std::snprintf(snapshot->date_text, sizeof(snapshot->date_text), "%u\346\234\210%u\346\227\245",
+        std::snprintf(snapshot->date_text, sizeof(snapshot->date_text), "%02u/%02u",
                       snapshot->time.month, snapshot->time.day);
         std::snprintf(snapshot->week_text, sizeof(snapshot->week_text), "%s",
                       week[weekday(snapshot->time)]);
